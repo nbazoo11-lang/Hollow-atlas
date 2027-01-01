@@ -223,8 +223,8 @@ function goAway(sec) { quietly = true; const s = catchUp(sec); quietly = false; 
 let last = 0, acc = 0, slow = 0;
 function loop(t) {
   requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; if (raw > 20) goAway(raw); const dt = Math.min(raw, .1); acc += dt * (G.speed || 1) * (U.v === 'world' ? VIEW.takeFreeze(dt) : 1); let n = 0; const vis = U.v === 'world' ? scene() : null;
-  while (acc >= 1 / 30 && n++ < 14) { acc -= 1 / 30; for (const q of [...G.parties]) { tickParty(q, 1 / 30); const w = runOf(q).world; if (w && w !== vis) w.events.length = 0; } HUB.step(1 / 30); if (vis !== HUB) HUB.events.length = 0; } if (n >= 14) acc = 0;
-  if (U.v === 'world') { VIEW.frame(scene(), dt, null); if (haulT > 0 && (haulT -= dt) <= 0) $('#haul').hidden = true; }
+  while (acc >= 1 / 30 && n++ < 14) { acc -= 1 / 30; if (vis) VIEW.mark(vis); for (const q of [...G.parties]) { tickParty(q, 1 / 30); const w = runOf(q).world; if (w && w !== vis) w.events.length = 0; } HUB.step(1 / 30); if (vis !== HUB) HUB.events.length = 0; } if (n >= 14) acc = 0;
+  if (U.v === 'world') { VIEW.pace(raw); VIEW.frame(scene(), dt, null, Math.min(1, acc * 30)); if (haulT > 0 && (haulT -= dt) <= 0) $('#haul').hidden = true; }
   slow += dt; if (slow > .2) { slow = 0; live(); const a = document.activeElement; if (dirtyUI && U.v !== 'tree' && !(a && /INPUT|SELECT/.test(a.tagName))) draw(); else if (dirtyUI && U.v === 'tree') { dirtyUI = false; treeCtl(); } if (Date.now() - G.saved > 8000) save(); if (Date.now() - cloudAt > 45000) saveCloud(); }
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); saveCloud(); } }); addEventListener('pagehide', save);
