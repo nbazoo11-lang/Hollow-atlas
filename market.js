@@ -4,7 +4,7 @@ const MARKET = (() => {
   const A = () => self.HA, $ = s => document.querySelector(s), one = n => n === 1 ? '' : 's', num = s => Math.max(0, Math.floor(+String(s).replace(/[^0-9.]/g, '')) || 0), goldT = n => Number(n).toLocaleString('en-US') + ' gold';
   const KT = { weapon: ['All weapons', Object.keys(KITS)], armour: ['All armour', ['helm', 'chest', 'gloves', 'boots', 'shield']], jewel: ['All jewellery', ['ring', 'amulet']], orb: ['Orbs', Object.keys(ORBS)], mat: ['Materials', Object.keys(MATS)], map: ['Maps', ['map']], gem: ['Skill gems', ['gem']] };
   const keysOf = g => !g ? [] : KT[g] ? KT[g][1] : [g], isGear = g => !['orb', 'mat', 'gem'].includes(g);
-  const modName = (a, map) => (map ? a.t.replace(/#%/g, 'X%') : a.t.replace(/^\+?#%? */, '').replace(/#% /g, '')).replace(/^./, c => c.toUpperCase());
+  const modName = (a, map) => (map ? a.t.replace(/#/g, 'X') : a.t.replace(/^\+?#%? */, '').replace(/#% /g, '')).replace(/^./, c => c.toUpperCase());
   const mods = g => { const T = g === 'map' ? MAPFIX : AFFIX, ks = keysOf(g); return Object.keys(T).filter(k => !ks.length || ks.some(t => T[k].on[t])).map(k => [k, modName(T[k], g === 'map')]).sort((a, b) => a[1] < b[1] ? -1 : 1); };
   const fail = e => { A().toast(NET.plain(e)); }, redraw = () => { if (A().U.v === 'market') A().draw(); badge(); };
   const no = r => { if (!r.ok && r.why) { A().toast(r.why); if (/player name/.test(r.why)) NET.account(); } return r.ok; };

@@ -157,14 +157,19 @@ for (const k in AFF) { const [kd, g, n, t, T, top, lo, hi, on] = AFF[k], a = AFF
     for (let i = 0; i < n2; i++) { const left = n2 - 1 - i, a0 = Math.max(prev + 1, Math.min(H - left, Math.round(L * Math.pow(q, i)))), b0 = i === n2 - 1 ? H : clamp(Math.round(L * Math.pow(q, i + 1)) - 1, a0, H - left); prev = b0; rows.unshift({ t: n2 - i, lvl: n2 === 1 ? 40 : Math.round(1 + (top - 1) * i / (n2 - 1)), lo: a0, hi: b0 }); } a.on[ty] = rows; } } }
 const rowsFor = (k, type) => (type === 'map' ? MAPFIX : AFFIX)[k] && (type === 'map' ? MAPFIX : AFFIX)[k].on[type];
 /* Map affixes: same shape as above without the item types. They make a map harder, and each one adds loot. */
-const MAFF = {
+const MAFF = { // the last number, where there is one, says how much more loot a mod is worth than usual
+  mtwin: ['p', 'Twinned,Rival,Conclave', 'Additional bosses: #', 2, 68, 1, 2, 2.2], mproj: ['p', 'Splitting,Scattering,Volleying', 'Monsters fire # more projectiles', 3, 80, 1, 3], mpen: ['p', 'Piercing,Searing,Sundering', 'Monsters penetrate #% of fire, cold and lightning resistance', 5, 88, 4, 25, 1.2], mstun: ['p', 'Jarring,Concussive,Crushing', 'Monster hits have #% chance to stun', 5, 82, 4, 22],
+  mign: ['p', 'Singeing,Kindling,Immolating', 'Monster hits have #% chance to ignite', 5, 80, 10, 60], mpois: ['p', 'Venomous,Toxic,Virulent', 'Monster hits have #% chance to poison', 5, 82, 10, 60], mbld: ['p', 'Barbed,Rending,Flaying', 'Monster hits have #% chance to cause bleeding', 5, 78, 10, 60], mground: ['p', 'Scorched,Smoking,Volcanic', 'Patches of burning ground in every room: #', 4, 84, 1, 4],
+  mrec: ['s', 'of steadiness,of resolve,of the juggernaut', 'Monsters recover #% faster from knockback, slows and freezes', 5, 78, 20, 85, .8], mblk: ['s', 'of shields,of bulwarks,of the phalanx', 'Monsters have #% chance to block', 5, 86, 5, 30], mavoid: ['s', 'of cleansing,of purity,of the untouched', 'Monsters have #% chance to avoid ailments', 5, 76, 20, 90, .8], mcritr: ['s', 'of toughness,of fortitude,of the unbroken', 'Monsters take #% less extra damage from critical hits', 5, 80, 15, 70, .8], mregen: ['s', 'of renewal,of regrowth,of the hydra', 'Monsters regain #% of their life every second', 3, 78, 1, 3],
+  hcap: ['s', 'of thin skin,of brittleness,of shattering', 'Heroes have -#% maximum resistances', 5, 90, 2, 14, 1.3], hdef: ['s', 'of rust,of corrosion,of decay', 'Heroes have #% less armour, evasion and chance to block', 5, 84, 8, 45], hsteal: ['s', 'of congealment,of dry veins,of the bloodless', 'Heroes gain #% less life from leech, hits and kills', 5, 80, 20, 90], harea: ['s', 'of confinement,of narrow halls,of the cage', 'Hero skills have #% less area', 4, 74, 8, 30, .8], hslow: ['s', 'of lethargy,of heavy limbs,of stopped clocks', 'Heroes attack, cast and recover skills #% slower', 5, 88, 5, 28], hmana: ['s', 'of fog,of silence,of the empty mind', 'Heroes regain #% less mana', 5, 78, 12, 70, .8],
   mdmg: ['p', 'Menacing,Savage,Merciless', '#% increased monster damage', 6, 92, 10, 90], mfire: ['p', 'Smouldering,Blazing,Hellforged', 'Monsters deal #% of their damage as extra fire', 6, 88, 8, 75], mcold: ['p', 'Chilling,Freezing,Polar', 'Monsters deal #% of their damage as extra cold', 6, 88, 8, 75], mlight: ['p', 'Charged,Surging,Tempestuous', 'Monsters deal #% of their damage as extra lightning', 6, 88, 8, 75], mchaos: ['p', 'Corrupted,Blighted,Abyssal', 'Monsters deal #% of their damage as extra chaos', 6, 90, 8, 70],
-  mspd: ['p', 'Restless,Hasty,Frenzied', 'Monsters move and attack #% faster', 5, 85, 6, 40], mcrit: ['p', 'Deadly,Lethal,Executing', 'Monsters have #% chance to deal double damage', 5, 86, 5, 35],
+  mspd: ['p', 'Restless,Hasty,Frenzied', 'Monsters move and attack #% faster', 5, 85, 6, 40], mcrit: ['p', 'Deadly,Lethal,Executing', 'Monsters have #% chance to land critical hits for double damage', 5, 86, 5, 35],
   mlife: ['s', 'of vigour,of endurance,of immortals', '#% more monster life', 6, 92, 12, 110], mcount: ['s', 'of crowds,of swarms,of legions', '#% more monsters', 5, 88, 10, 60], mless: ['s', 'of hide,of scales,of adamant', 'Monsters take #% less damage', 5, 88, 5, 36], mres: ['s', 'of wards,of insulation,of nullity', 'Monsters resist #% of elemental and chaos damage', 5, 84, 8, 45], mrare: ['s', 'of nobles,of champions,of tyrants', '#% more magic and rare monsters', 5, 80, 25, 160], mboss: ['s', 'of the warlord,of the overlord,of the dread king', 'The boss has #% more life and damage', 5, 90, 15, 110], hreg: ['s', 'of thirst,of drought,of desolation', 'Heroes regain #% less life', 5, 82, 10, 70], hres: ['s', 'of exposure,of frailty,of ruin', 'Heroes have #% lower resistances', 5, 90, 5, 40],
 };
-const MAPFIX = {}; for (const k in MAFF) { const [kd, n, t, T, top, lo, hi] = MAFF[k], q = Math.pow(hi / lo, 1 / T), rows = []; let prev = lo - 1; for (let i = 0; i < T; i++) { const a = Math.max(prev + 1, Math.round(lo * Math.pow(q, i))), b = i === T - 1 ? hi : Math.max(a, Math.round(lo * Math.pow(q, i + 1)) - 1); prev = b; rows.unshift({ t: T - i, lvl: Math.round(1 + (top - 1) * i / (T - 1)), lo: a, hi: b }); } MAPFIX[k] = { p: kd === 'p' ? 1 : 0, g: 'Map', n: n.split(','), t, T, on: { map: rows } }; }
+const MAPFIX = {}; for (const k in MAFF) { const [kd, n, t, T, top, lo, hi, W] = MAFF[k], q = Math.pow(hi / lo, 1 / T), rows = []; let prev = lo - 1; for (let i = 0; i < T; i++) { const a = Math.max(prev + 1, Math.round(lo * Math.pow(q, i))), b = i === T - 1 ? hi : Math.max(a, Math.round(lo * Math.pow(q, i + 1)) - 1); prev = b; rows.unshift({ t: T - i, lvl: Math.round(1 + (top - 1) * i / (T - 1)), lo: a, hi: b }); } MAPFIX[k] = { p: kd === 'p' ? 1 : 0, g: 'Map', n: n.split(','), t, T, W: W || 1, on: { map: rows } }; }
+const maxAff = it => it.slot === 'map' && it.r === 2 ? 8 : RARITY[it.r].max; // rare maps hold up to eight: four prefixes and four suffixes
 const tableOf = it => it.slot === 'map' ? MAPFIX : AFFIX, fixOf = (it, k) => tableOf(it)[k];
-const mapBonus = m => { let q = 0; for (const a of m.aff) q += 5 + (MAPFIX[a.k].T - a.t) * 3; return { quant: Math.round(q * (1 + (m.q || 0) / 40)), find: Math.round(q * .7 * (1 + (m.q || 0) / 40)) }; }; // extra loot for the danger
+const mapBonus = m => { let q = 0; for (const a of m.aff) { const F = MAPFIX[a.k]; q += F.W * (5 + 15 * (F.T - a.t) / (F.T - 1)); } return { quant: Math.round(q * (1 + (m.q || 0) / 40)), find: Math.round(q * .7 * (1 + (m.q || 0) / 40)) }; }; // extra loot for the danger
 const ORBS = {
   kindle: { n: 'Kindling orb', d: 'Turns a common item magic', rk: 0, w: 42, ok: i => i.r === 0 },
   shift:  { n: 'Shifting orb', d: 'Rerolls the affixes on a magic item', rk: 0, w: 24, ok: i => i.r === 1 },
@@ -172,7 +177,7 @@ const ORBS = {
   heave:  { n: 'Upheaval orb', d: 'Turns a common item rare', rk: 2, w: 3, ok: i => i.r === 0 },
   crown:  { n: 'Crowning orb', d: 'Turns a magic item rare, keeping its affixes and adding one', rk: 3, w: 1, ok: i => i.r === 1 },
   tumult: { n: 'Tumult orb', d: 'Rerolls every affix on a rare item', rk: 2, w: 2.2, ok: i => i.r === 2 },
-  zenith: { n: 'Zenith orb', d: 'Adds one affix to a rare item with room', rk: 3, w: 0.4, ok: i => i.r === 2 && i.aff.length < 6 },
+  zenith: { n: 'Zenith orb', d: 'Adds one affix to a rare item or map with room', rk: 3, w: 0.4, ok: i => i.r === 2 && i.aff.length < maxAff(i) },
   sever:  { n: 'Severing orb', d: 'Removes one random affix', rk: 1, w: 4.5, ok: i => i.r > 0 && i.aff.length > 0 },
   hollow: { n: 'Hollowing orb', d: 'Strips an item back to common', rk: 0, w: 14, ok: i => i.r > 0 },
 };
@@ -203,11 +208,12 @@ const PROPS = { // hits to break
 
 /* ---------- items ---------- */
 const affixAllowed = (k, it) => { const A = fixOf(it, k); return !!A.on[typeOf(it)] && (!A.need || !(it.at || GROUPS.armour.includes(it.slot)) || (it.at || 's').includes(A.need)) && A.on[typeOf(it)].some(r => r.lvl <= it.lvl); };
+const RESK = new Set(['fire', 'cold', 'light', 'chaos', 'ares']); // resistances turn up twice as often as other affixes, because harder maps demand them
 function rollAffix(it) { // up to half the affixes may be prefixes, half suffixes
-  const half = RARITY[it.r].max / 2, pre = it.aff.filter(a => fixOf(it, a.k).p).length, suf = it.aff.length - pre;
+  const half = maxAff(it) / 2, pre = it.aff.filter(a => fixOf(it, a.k).p).length, suf = it.aff.length - pre;
   const pool = Object.keys(tableOf(it)).filter(k => affixAllowed(k, it) && !it.aff.some(a => a.k === k) && (fixOf(it, k).p ? pre < half : suf < half));
   if (!pool.length) return false;
-  const k = pick(pool), open = rowsFor(k, typeOf(it)).filter(r => r.lvl <= it.lvl); // item level decides which tiers can roll
+  const k = weighted(pool.map(k => [k, RESK.has(k) ? 2 : 1])), open = rowsFor(k, typeOf(it)).filter(r => r.lvl <= it.lvl); // item level decides which tiers can roll
   const row = weighted(open.map((r, i) => [r, [10, 18, 24, 20, 14, 8, 5][i]]));
   it.aff.push({ k, t: row.t, v: Math.max(1, ri(row.lo, row.hi)) });
   return true;
@@ -216,7 +222,7 @@ const RN1 = ['Grim', 'Dusk', 'Raven', 'Bramble', 'Storm', 'Hollow', 'Gore', 'Oat
   RN2 = { weapon: ['bite', 'song', 'reaver', 'thorn', 'call'], offhand: ['guard', 'keep', 'watch', 'oath'], helm: ['brow', 'veil', 'crest'], chest: ['shell', 'hide', 'ward'], gloves: ['grasp', 'fist', 'claw'], boots: ['stride', 'trail', 'spur'], ring: ['loop', 'coil', 'band'], map: ['reach', 'march', 'waste', 'hollow', 'depths'], amulet: ['heart', 'locket', 'eye'] };
 function fillAffixes(it) {
   it.aff = [];
-  const n = it.r === 1 ? ri(1, 2) : it.r === 2 ? weighted([[3, 30], [4, 38], [5, 22], [6, 10]].map(e => it.slot === 'map' ? [e[0], e[1] * Math.pow(e[0] / 3, it.tier / 14)] : e)) : 0; // harder maps carry more affixes
+  const n = it.r === 1 ? ri(1, 2) : it.r === 2 ? weighted(it.slot === 'map' ? [[3, 30], [4, 34], [5, 24], [6, 14], [7, 7], [8, 3]].map(e => [e[0], e[1] * Math.pow(e[0] / 3, it.tier / 14)]) : [[3, 30], [4, 38], [5, 22], [6, 10]]) : 0; // harder maps carry more affixes
   for (let i = 0; i < n; i++) rollAffix(it);
   it.rn = it.r === 2 ? pick(RN1) + pick(RN2[it.slot]) : '';
 }
@@ -293,6 +299,8 @@ function whyNot(h, it, key = it.slot) { // '' when the hero can wear it, otherwi
   if (key === 'offhand' && !offFits(h.gear.weapon, it)) return it.slot === 'weapon' ? 'A second weapon needs a one-handed weapon of the same kind in the main hand' : it.ot === 'quiver' ? 'A quiver needs a bow' : 'Both hands are full. This needs a one-handed weapon';
   const a = attrs(wearing(h, it, key), it), r = reqs(it), m = Object.keys(r).filter(k => a[k] < r[k]); return m.length ? 'Needs ' + m.map(k => `${r[k]} ${ATTRN[k].toLowerCase()} (has ${a[k]})`).join(' and ') : ''; }
 const canUse = (h, it) => !whyNot(h, it);
+// Every map tier takes 1% off fire, cold and lightning resistance. What is left counts up to the maximum; anything above it is not lost, it makes up for harder maps
+const RES_CAP = 75, BLOCK_CAP = 50, resIn = (v, e, tier, mod) => clamp(v - (e === 'chaos' ? 0 : tier) - (mod ? mod.hres : 0), -200, RES_CAP - (mod ? mod.hcap : 0));
 function calc(h) { // with two weapons, a hero has two sets of numbers and switches between them with every attack
   const o = calcHand(h, h.gear.weapon), w2 = h.gear.offhand; if (!w2 || w2.slot !== 'weapon' || o.off.includes('offhand')) return o;
   const b = calcHand(h, w2); for (const q of [o, b]) { q.aps *= PAIR; if (q.sk && q.sk.g.kind !== 'spell') { q.sk.aps *= PAIR; q.sk.mp = +(q.sk.mp / PAIR).toFixed(1); } } o.alt = b; finish(b, h, b.sum); finish(o, h, o.sum); return o; }
@@ -315,8 +323,8 @@ function calcHand(h, hand) {
   const o = {
     K, at, off, parts, inc, hit, show, aps: Math.max(.4, 1 + spd / 100) / W.sec, sps, sum: s, W, crit: clamp(W.crit * (1 + (s.crit + D10) / 100), 0, 80), cmul: 150 + s.cmul, dbl: s.dbl,
     life: Math.round((c.life + c.lifeL * (h.lvl - 1) + s.life + S10) * (1 + s.ilife / 100) * Math.max(.3, 1 + s.mLife / 100)), arm: s.noArm ? 0 : Math.round((c.armour + h.lvl * 1.2 + s.arm) * (1 + s.iarm / 100)),
-    ev, ward: Math.round(s.ward * (1 + s.iward / 100)), mana: Math.round(50 + h.lvl * 2 + s.mana + I10), mreg: 3 + h.lvl * .05 + s.mreg, block: Math.min(60, s.block), thorns: s.thorns, mom: s.mom,
-    fire: Math.min(75, s.fire + s.ares), cold: Math.min(75, s.cold + s.ares), lightning: Math.min(75, s.light + s.ares), chaos: Math.min(75, s.chaos), less: Math.min(40, s.less), taken: 1 + s.mTaken / 100,
+    ev, ward: Math.round(s.ward * (1 + s.iward / 100)), mana: Math.round(50 + h.lvl * 2 + s.mana + I10), mreg: 3 + h.lvl * .05 + s.mreg, block: Math.min(BLOCK_CAP, s.block), thorns: s.thorns, mom: s.mom,
+    fire: s.fire + s.ares, cold: s.cold + s.ares, lightning: s.light + s.ares, chaos: s.chaos, /* before the map's penalty and the cap, see resIn */ less: Math.min(40, s.less), taken: 1 + s.mTaken / 100,
     move: c.move * (1 + s.move / 100), area: 1 + s.area / 100, cdr: 1 + s.cdr / 100, leech: s.leech, lok: s.lok, loh: s.loh, find: s.find, quant: s.quant, goldf: s.goldf, xpg: s.xpg,
     ign: s.ign, bleed: s.bleed, poison: s.poison, shock: s.shock, freeze: s.freeze + (s.chill ? 100 : 0), ail: 1 + s.ail / 100, lone: s.lone,
     threat: K.threat * (1 + s.threat / 100) * (1 + s.mThreat / 100), heal: 1 + s.heal / 100, aDmg: s.aDmg * au, aReg: s.aReg * au, aLess: s.aLess * au, aLife: s.aLife * au, aDef: s.aDef * au, aRes: s.aRes * au, aSpd: s.aSpd * au, aCrit: s.aCrit * au, aMana: s.aMana * au, buffs: au, proj: s.proj, evade: Math.min(70, 100 * .75 * ev / (ev + lv) + s.evade), rollq: 1 + s.rollq / 100,
@@ -336,13 +344,13 @@ function finish(o, h, s) { // the three summary numbers shown on the hero sheet
   for (const q of [o, o.sk]) if (q) { const sum = Object.values(q.parts).reduce((a, b) => a + b, 0) || 1, part = e => { const f = q.parts[e] / sum; return f + (1 - f) * (1 + o.inc[e] / 100); }; q.burnK = part('fire'); q.toxK = part('chaos'); }
   const A = o.sk || o; o.dps = (o.sk ? o.sk.hit * o.sk.g.eff : o.hit) * A.aps * (1 + A.crit / 100 * (A.cmul / 100 - 1)) * (1 + o.dbl / 100) * (1 + ((o.ign + (o.sk && o.sk.g.ign || 0) + o.bleed + o.poison) * .009 * o.ail + o.shock * .0015));
   if (o.alt) { const B = o.alt.sk || o.alt, t1 = 1 / A.aps, t2 = 1 / B.aps; o.dps = (o.dps * t1 + o.alt.dps * t2) / (t1 + t2); }
-  o.tough = (o.life + o.ward * 1.3) * (1 + o.arm / (80 + h.lvl * 9)) * (1 + (o.fire + o.cold + o.lightning + o.chaos * .8) / 400) / (1 - o.less / 100) / o.taken * (1 + clamp((o.regen + o.lok * .4 + o.loh * o.aps) / o.life * 6, -.5, 3)) * (1 + o.leech * .03) / (1 - o.evade / 125) / (1 - o.block / 120);
+  o.tough = (o.life + o.ward * 1.3) * (1 + o.arm / (80 + h.lvl * 9)) / (1 - .55 * ((t => resIn(o.fire, 'fire', t) + resIn(o.cold, 'cold', t) + resIn(o.lightning, 'lightning', t) + resIn(o.chaos, 'chaos', t) * .8)(G ? G.best || 0 : 0)) / 380) / (1 - o.less / 100) / o.taken * (1 + clamp((o.regen + o.lok * .4 + o.loh * o.aps) / o.life * 6, -.5, 3)) * (1 + o.leech * .03) / (1 - o.evade / 125) / (1 - o.block / 120);
   if (s) o.power = Math.pow(o.dps, h.auto === 'tank' ? .3 : .5) * Math.pow(o.tough, h.auto === 'tank' ? .7 : .5) * (1 + s.move / 400 + s.area / 300 + s.cdr / 350 + (s.mana / 400 + s.mreg / 60) + (s.find + s.quant) / 900 + (s.goldf + s.xpg) / 2000 + (s.aDmg + s.aLess * 1.5 + s.aLife + s.aSpd + s.aCrit * .1 + s.aDef * .3 + s.aRes * .5 + s.buffx * .12) / 100);
 }
 function groupStats(heroes) { // everyone in a group shares the ally bonuses
   const all = heroes.map(h => calc(h)), sum = k => all.reduce((a, o) => a + o[k], 0), D = sum('aDmg'), Rg = sum('aReg'), L = Math.min(35, sum('aLess'));
   const Li = 1 + sum('aLife') / 100, De = 1 + sum('aDef') / 100, Re = sum('aRes'), Sp = 1 + Math.min(40, sum('aSpd')) / 100, Cr = sum('aCrit'), Mn = sum('aMana');
-  const one = (o, h) => { o.life = Math.round(o.life * Li); o.regen *= Li; o.arm = Math.round(o.arm * De); o.ev = Math.round(o.ev * De); o.ward = Math.round(o.ward * De); o.evade = Math.min(70, o.evade * (1 + (De - 1) * .5)); for (const e of ['fire', 'cold', 'lightning']) o[e] = Math.min(75, o[e] + Re); for (const q of [o, o.sk]) if (q) { q.aps *= Sp; q.crit = Math.min(80, q.crit * (1 + Cr / 100)); } o.mreg += Mn;
+  const one = (o, h) => { o.life = Math.round(o.life * Li); o.regen *= Li; o.arm = Math.round(o.arm * De); o.ev = Math.round(o.ev * De); o.ward = Math.round(o.ward * De); o.evade = Math.min(70, o.evade * (1 + (De - 1) * .5)); for (const e of ['fire', 'cold', 'lightning']) o[e] += Re; for (const q of [o, o.sk]) if (q) { q.aps *= Sp; q.crit = Math.min(80, q.crit * (1 + Cr / 100)); } o.mreg += Mn;
     const up = (o.lone && all.length === 1 ? 1 + o.lone / 100 : 1) * (1 + D / 100); o.hit *= up; if (o.sk) o.sk.hit *= up; o.regen += o.life * Rg / 100; o.less = Math.min(55, o.less + L); finish(o, h); }; all.forEach((o, i) => { if (o.alt) one(o.alt, heroes[i]); one(o, heroes[i]); }); return all;
 }
 
@@ -361,6 +369,7 @@ const PORTALS = 3; // times each hero may come back into a map before they are o
 const groupScale = n => ({ life: 2 ** (n - 1), dmg: 1.6 ** (n - 1), loot: 1.6 ** (n - 1), find: 1.3 ** (n - 1) });
 function rollHit(parts, sps) { let a = 0, b = 0; for (const e in parts) if (parts[e] > 0) { a += parts[e]; b += parts[e] * rnd(1 - sps[e], 1 + sps[e]); } return a ? b / a : 1; } // every kind of damage in a hit rolls its own range
 function hitRange(q, k = 1) { let lo = 0, hi = 0; for (const e in q.parts) { lo += q.parts[e] * (1 - q.sps[e]); hi += q.parts[e] * (1 + q.sps[e]); } return [Math.max(1, lo * k), Math.max(2, hi * k)]; }
+const HEROAIL = [['mign', 'burn', .2], ['mbld', 'cut', .2], ['mpois', 'tox', .07, .6]]; // map mods that leave damage over 4 seconds on a hero, as a share of the hit each second. Poison adds up
 class World {
   constructor(party, map) {
     const tier = map.tier, biome = BIOMES[map.area], mod = {}; for (const k in MAPFIX) mod[k] = 0; for (const a of map.aff) mod[a.k] += a.v; const bonus = mapBonus(map);
@@ -371,7 +380,8 @@ class World {
     this.hs = heroes.map((h, i) => ({ id: h.id, hero: h, cls: h.cls, S: S[i], x: r.x + (n > 1 ? Math.cos(i * 6.28 / n) * 1.3 : 0), z: r.z + (n > 1 ? Math.sin(i * 6.28 / n) * 1.3 : 0), life: S[i].life, ward: S[i].ward, wardT: 0, mana: S[i].mana, face: 0, cd: [0, 1, 3], swing: 0, whirl: 0, whT: 0, slow: 0, roll: 0, rollCd: 0, leap: null, moving: false, anim: 0, castT: 0, buff: 0, guard: 0, down: false, up: 0, portals: PORTALS })); for (const h of this.hs) this.curse(h);
   }
   curse(h) { if (h.S.alt && !h.S.alt.alt) { h.S.alt.alt = h.S; } for (const S of h.S.alt ? [h.S, h.S.alt] : [h.S]) this.curse1(S); }
-  curse1(S) { S.regen *= 1 - this.mod.hreg / 100; for (const e of ['fire', 'cold', 'lightning', 'chaos']) S[e] -= this.mod.hres; }
+  curse1(S) { const M = this.mod, c = k => 1 - M[k] / 100; S.regen *= c('hreg'); S.mreg *= c('hmana'); for (const e of ['fire', 'cold', 'lightning', 'chaos']) S[e] = resIn(S[e], e, this.tier, M);
+    S.arm *= c('hdef'); S.evade *= c('hdef'); S.block *= c('hdef'); S.leech *= c('hsteal'); S.lok *= c('hsteal'); S.loh *= c('hsteal'); S.area *= c('harea'); S.aps *= c('hslow'); S.cdr *= c('hslow'); if (S.sk) S.sk.aps *= c('hslow'); }
   alive() { return this.hs.filter(h => !h.down); }
   layout() {
     const w = this.walk = new Uint8Array(N * N), count = Math.min(8, 5 + Math.floor(this.tier / 4));
@@ -401,7 +411,8 @@ class World {
       if (i) { const packs = i === last ? 1 : Math.floor(ri(2, 3) * (1 + this.mod.mcount / 100) + R());
         for (let p = 0; p < packs; p++) { const c = this.spot(r, 2), kind = weighted([['swarm', 30], ['grunt', 40], ['caster', 20], ['brute', 12]]), n = { swarm: ri(4, 6), grunt: ri(2, 4), caster: ri(2, 3), brute: 1 }[kind], mr = 1 + this.mod.mrare / 100, rar = weighted([[0, 78], [1, 16 * mr], [2, 6 * mr]]);
           for (let k = 0; k < n; k++) this.addMon(kind, c.x + rnd(-1.6, 1.6), c.z + rnd(-1.6, 1.6), rar === 2 && k ? 0 : rar, i); }
-        if (i === last) this.boss = this.addMon('boss', r.x, r.z, 2, i); }
+        if (i === last) this.boss = this.addMon('boss', r.x, r.z, 2, i); if (i === last) for (let k = 0; k < this.mod.mtwin; k++) this.addMon('boss', r.x + (k ? -3.4 : 3.4), r.z + 1.5, 2, i);
+        for (let k = 0; k < this.mod.mground; k++) { const c = this.spot(r, 1); this.zones.push({ id: uid(), hot: 1, x: c.x, z: c.z, r: rnd(1.5, 2.3), t: rnd(0, .25), T: .25, left: 1e9, dps: this.sDmg * 6.2 * Math.pow(1 + L * .16, 1.55) * Math.pow(1.0105, this.tier) * .8, el: 'fire', look: 'burn' }); } }
       const n = ri(5, 9), kinds = [['barrel', 16], ['crate', 15], ['urn', 16], ['tree', 26], ['volatile', 9], ['house', 5], ['wtower', 7], ['tower', 4], ['crystal', 8], ['chest', 3]];
       for (let k = 0; k < n; k++) { const kind = weighted(kinds), cl = kind === 'urn' || kind === 'crate' || kind === 'barrel' || kind === 'tree' ? ri(1, 3) : 1, c = this.spot(r, 1);
         for (let q = 0; q < cl; q++) { const x = c.x + (q ? rnd(-1.4, 1.4) : 0), z = c.z + (q ? rnd(-1.4, 1.4) : 0); if (!this.open(x, z) || Math.hypot(x - r.x, z - r.z) < 2.6 || this.props.some(o => Math.hypot(o.x - x, o.z - z) < 1.1)) continue;
@@ -434,11 +445,12 @@ class World {
     const up = this.alive(); this.pace = up.length ? Math.min(...up.map(h => h.S.move)) : 5;
     for (const h of this.hs) {
       const S = h.S; h.moving = false;
-      if (h.down) { if (h.portals > 0 && (h.up += dt) > 3) { const r = this.rooms[0]; h.portals--; h.down = false; h.life = S.life; h.ward = S.ward; h.mana = S.mana; h.x = r.x; h.z = r.z; this.quiet = 0; this.ev('revive', { x: h.x, z: h.z }); } continue; } // back in through a portal at the entrance
-      h.life = Math.min(S.life, h.life + S.regen * dt); if ((h.wardT -= dt) <= 0) h.ward = Math.min(S.ward, h.ward + S.ward * .35 * dt); h.mana = Math.min(S.mana, h.mana + S.mreg * dt); h.swing -= dt; h.slow -= dt; h.rollCd -= dt * S.rollq; h.castT -= dt; h.buff -= dt; h.guard -= dt;
+      if (h.down) { if (h.portals > 0 && (h.up += dt) > 3) { const r = this.rooms[0]; h.portals--; h.down = false; h.ails = null; h.stunT = 0; h.life = S.life; h.ward = S.ward; h.mana = S.mana; h.x = r.x; h.z = r.z; this.quiet = 0; this.ev('revive', { x: h.x, z: h.z }); } continue; } // back in through a portal at the entrance
+      h.life = Math.min(S.life, h.life + S.regen * dt); if ((h.wardT -= dt) <= 0) h.ward = Math.min(S.ward, h.ward + S.ward * .35 * dt); h.mana = Math.min(S.mana, h.mana + S.mreg * dt); h.swing -= dt; h.slow -= dt; h.rollCd -= dt * S.rollq; h.castT -= dt; h.buff -= dt; h.guard -= dt; h.stunCd -= dt; if (h.ails) for (const k in h.ails) { const o = h.ails[k]; if (o.t > 0) { o.t -= dt; h.life -= o.d * dt; } }
       for (let i = 1; i < 3; i++) h.cd[i] -= dt * S.cdr;
       if (h.leap) { const l = h.leap; l.t += dt / .45; h.x = l.x0 + (l.x1 - l.x0) * Math.min(1, l.t); h.z = l.z0 + (l.z1 - l.z0) * Math.min(1, l.t); if (l.t >= 1) { h.leap = null; this.blast(h, h.x, h.z, 3.4 * S.area, 2.4, 'phys', 1); } }
       else if (h.roll > 0) { h.roll -= dt; this.step1(h, h.rx, h.rz, S.move * 2.4 * dt); }
+      else if (h.stunT > 0) h.stunT -= dt;
       else this.think(h, dt);
       if (h.whirl > 0) { h.whirl -= dt; h.whT -= dt; if (h.whT <= 0) { h.whT = .22; this.blast(h, h.x, h.z, 2.7 * S.area, .6, 'phys', 0, 1); } }
       for (const o of up) if (o !== h && !o.leap && !h.leap) { const dx = h.x - o.x, dz = h.z - o.z, l = Math.hypot(dx, dz); if (l < 1 && l > .01) { const k = (1 - l) * .15 / l; if (this.open(h.x + dx * k, h.z + dz * k)) { h.x += dx * k; h.z += dz * k; } } }
@@ -518,18 +530,18 @@ class World {
     const old = this.zones.find(q => q.look === 'burn' && q.by === h && Math.hypot(q.x - x, q.z - z) < r * .6); if (old) { old.left = 3; old.x = x; old.z = z; return; }
     this.zones.push({ id: uid(), by: h, x, z, r, t: .25, T: .25, left: 3, dps: sk.hit * share, el: 'fire', look: 'burn' });
   }
-  scorch(z) { for (const m of [...this.mons]) if (Math.hypot(m.x - z.x, m.z - z.z) < z.r + m.r * .5) { if (m.scBy === z.by && this.t0 - m.scT < .2) continue; m.scT = this.t0; m.scBy = z.by; m.life -= z.dps * .25 * (1 - this.mod.mless / 100) * (1 - this.mod.mres / 100); m.aggro = true; this.quiet = 0; if (m.life <= 0) this.kill(m, z.by); } }
-  freeze(m, sec) { if (m.life <= 0 || m.iceCd > 0) return; const boss = m.kind === 'boss'; m.ice = sec * (boss ? .4 : 1); m.iceCd = m.ice + (boss ? 5 : 1.5); m.atkT = 0; this.ev('freeze', { x: m.x, z: m.z, r: m.r }); }
+  scorch(z) { if (z.hot) { for (const h of this.hs) if (!h.down && !h.leap && h.hotT !== this.t0 && Math.hypot(h.x - z.x, h.z - z.z) < z.r) { h.hotT = this.t0; h.life -= z.dps * .25 * (1 - (h.S.fire - this.mod.mpen) / 100) * (1 - h.S.less / 100) * h.S.taken; } return; } for (const m of [...this.mons]) if (Math.hypot(m.x - z.x, m.z - z.z) < z.r + m.r * .5) { if (m.scBy === z.by && this.t0 - m.scT < .2) continue; m.scT = this.t0; m.scBy = z.by; m.life -= z.dps * .25 * (1 - this.mod.mless / 100) * (1 - this.mod.mres / 100); m.aggro = true; this.quiet = 0; if (m.life <= 0) this.kill(m, z.by); } }
+  freeze(m, sec) { sec *= 1 - this.mod.mrec / 100; if (m.life <= 0 || m.iceCd > 0) return; const boss = m.kind === 'boss'; m.ice = sec * (boss ? .4 : 1); m.iceCd = m.ice + (boss ? 5 : 1.5); m.atkT = 0; this.ev('freeze', { x: m.x, z: m.z, r: m.r }); }
   hit(h, m, mult, el, sure, sk) {
-    if (m.life <= 0) return; const S = h.S, A = sk || S, crit = sure || R() * 100 < A.crit; let d = (sk ? sk.hit : S.hit) * mult * rollHit(A.parts, sk ? sk.sps : S.sps) * (crit ? A.cmul / 100 : 1) * (R() * 100 < S.dbl ? 2 : 1) * (h.buff > 0 ? 1.25 : 1) * (m.shockT > 0 ? 1.2 : 1);
-    if (!sk && (el === 'phys' || S.show === 'fire')) el = S.show; { const e = sk ? sk.ele : S.hit ? 1 - S.parts.phys / Math.max(.01, S.parts.phys + S.parts.fire + S.parts.cold + S.parts.lightning + S.parts.chaos) : 0; d *= (1 - this.mod.mless / 100) * (1 - e * this.mod.mres / 100); } if (m.kind !== 'boss') { const l = dist(h, m) || 1, k = (crit ? .5 : .22) / (m.kind === 'brute' ? 2.5 : 1), nx = m.x + (m.x - h.x) / l * k, nz = m.z + (m.z - h.z) / l * k; if (this.open(nx, nz)) { m.x = nx; m.z = nz; } } /* knockback */ this.quiet = 0; if (!h.down) h.life = Math.min(S.life, h.life + Math.min(d, m.life) * S.leech / 100 + S.loh); this.ail(h, m, d, sk && sk.g.ign || 0, sk || S); if (sk && sk.g.slow) m.slow = Math.max(m.slow, sk.g.slow);
+    if (m.life <= 0) return; if (this.mod.mblk && R() * 100 < this.mod.mblk) { m.aggro = true; this.quiet = 0; return this.ev('miss', { x: m.x, z: m.z, n: 'blocked' }); } const S = h.S, A = sk || S, crit = sure || R() * 100 < A.crit; let d = (sk ? sk.hit : S.hit) * mult * rollHit(A.parts, sk ? sk.sps : S.sps) * (crit ? 1 + (A.cmul / 100 - 1) * (1 - this.mod.mcritr / 100) : 1) * (R() * 100 < S.dbl ? 2 : 1) * (h.buff > 0 ? 1.25 : 1) * (m.shockT > 0 ? 1.2 : 1);
+    if (!sk && (el === 'phys' || S.show === 'fire')) el = S.show; { const e = sk ? sk.ele : S.hit ? 1 - S.parts.phys / Math.max(.01, S.parts.phys + S.parts.fire + S.parts.cold + S.parts.lightning + S.parts.chaos) : 0; d *= (1 - this.mod.mless / 100) * (1 - e * this.mod.mres / 100); } if (m.kind !== 'boss') { const l = dist(h, m) || 1, k = (crit ? .5 : .22) / (m.kind === 'brute' ? 2.5 : 1) * (1 - this.mod.mrec / 100), nx = m.x + (m.x - h.x) / l * k, nz = m.z + (m.z - h.z) / l * k; if (this.open(nx, nz)) { m.x = nx; m.z = nz; } } /* knockback */ this.quiet = 0; if (!h.down) h.life = Math.min(S.life, h.life + Math.min(d, m.life) * S.leech / 100 + S.loh); this.ail(h, m, d, sk && sk.g.ign || 0, sk || S); if (sk && sk.g.slow) m.slow = Math.max(m.slow, sk.g.slow * (1 - this.mod.mrec / 100));
     m.life -= d; m.hitT = .14; m.aggro = true; this.ev('hit', { x: m.x, z: m.z, d, crit, el, h: m.r * 2 });
     if (m.life <= 0) this.kill(m, h); else if (sk && sk.g.freeze && R() * 100 < sk.g.freeze) this.freeze(m, 1.4);
   }
-  ail(h, m, d, ign, A) { const S = h.S; // burning, bleeding and poison all do damage over 4 seconds; poison stacks, the others keep the strongest
+  ail(h, m, d, ign, A) { const S = h.S; if (R() * 100 < this.mod.mavoid) return; // burning, bleeding and poison all do damage over 4 seconds; poison stacks, the others keep the strongest
     if (R() * 100 < S.ign + ign) { m.burn = Math.max(m.burn || 0, d * .22 * S.ail * A.burnK); m.burnT = 4; } if (R() * 100 < S.bleed) { m.cut = Math.max(m.cut || 0, d * .22 * S.ail); m.cutT = 4; }
-    if (R() * 100 < S.poison) { m.tox = Math.min((m.tox || 0) + d * .1 * S.ail * A.toxK, d * 1.2 * S.ail * A.toxK); m.toxT = 4; } if (R() * 100 < S.shock) m.shockT = 4; if (R() * 100 < S.freeze) m.slow = Math.max(m.slow, 1.8); if (m.burnT > 0 || m.cutT > 0 || m.toxT > 0) m.dotBy = h; }
-  dots(m, dt) { let d = 0; if (m.burnT > 0) { m.burnT -= dt; d += m.burn; } else m.burn = 0; if (m.cutT > 0) { m.cutT -= dt; d += m.cut; } else m.cut = 0; if (m.toxT > 0) { m.toxT -= dt; d += m.tox; } else m.tox = 0; if (m.shockT > 0) m.shockT -= dt; if (d) { m.life -= d * dt; this.quiet = 0; if (m.life <= 0) this.kill(m, m.dotBy); } }
+    if (R() * 100 < S.poison) { m.tox = Math.min((m.tox || 0) + d * .1 * S.ail * A.toxK, d * 1.2 * S.ail * A.toxK); m.toxT = 4; } if (R() * 100 < S.shock) m.shockT = 4; if (R() * 100 < S.freeze) m.slow = Math.max(m.slow, 1.8 * (1 - this.mod.mrec / 100)); if (m.burnT > 0 || m.cutT > 0 || m.toxT > 0) m.dotBy = h; }
+  dots(m, dt) { let d = 0; if (m.burnT > 0) { m.burnT -= dt; d += m.burn; } else m.burn = 0; if (m.cutT > 0) { m.cutT -= dt; d += m.cut; } else m.cut = 0; if (m.toxT > 0) { m.toxT -= dt; d += m.tox; } else m.tox = 0; if (m.shockT > 0) m.shockT -= dt; if (this.mod.mregen && m.life < m.max) m.life = Math.min(m.max, m.life + m.max * this.mod.mregen / 100 * (m.kind === 'boss' ? .2 : 1) * dt); if (d) { m.life -= d * dt; this.quiet = 0; if (m.life <= 0) this.kill(m, m.dotBy); } }
   blast(h, x, z, r, mult, el, wall, quiet, sk) {
     if (!quiet) this.ev('boom', { x, z, r, el });
     for (const m of [...this.mons]) if (Math.hypot(m.x - x, m.z - z) < r + m.r) this.hit(h, m, mult, el, 0, sk);
@@ -560,7 +572,7 @@ class World {
   kill(m, by) {
     if (!this.mons.includes(m)) return; this.mons.splice(this.mons.indexOf(m), 1); this.kills++; this.stuckN = 0; if (by && !by.down) by.life = Math.min(by.S.life, by.life + by.S.lok); this.ev('kill', { m }); const q = [1, 2.2, 5][m.rar], boss = m.kind === 'boss';
     this.xp += (1 + this.best('xpg') / 100) * KINDS[m.kind].xp * (4 + this.lvl * 2.2) * (boss ? 1 : [1, 1.5, 2.5][m.rar]);
-    if (boss) { this.boss = null; this.times(.9, () => this.dropItem(m, 1.4)); this.times(.5, () => this.dropMap(m)); this.times(.14, () => this.dropGem(m)); for (let k = Math.floor(.7 * this.sLoot + R()); k > 0; k--) this.dropOrb(m); this.dropGold(m, 14); return; }
+    if (boss) { this.boss = this.mons.find(o => o.kind === 'boss') || null; this.times(.9, () => this.dropItem(m, 1.4)); this.times(.5, () => this.dropMap(m)); this.times(.14, () => this.dropGem(m)); for (let k = Math.floor(.7 * this.sLoot + R()); k > 0; k--) this.dropOrb(m); this.dropGold(m, 14); return; }
     this.times(.013 * q, () => this.dropItem(m, m.rar * .6)); this.times(.007 * q, () => this.dropMap(m)); this.times(.0016 * q, () => this.dropGem(m)); for (let k = Math.floor(.011 * q * this.sLoot + R()); k > 0; k--) this.dropOrb(m); if (R() < .3) this.dropGold(m, q); if (R() < .14) this.dropMat(m, pick(['hide', 'hide', 'dust', 'iron']));
   }
   // Loot is yours the moment it is picked up. The bag only remembers it for the end-of-map summary.
@@ -572,9 +584,11 @@ class World {
   dropGold(o, q) { const n = Math.ceil(rnd(1, 3) * q * this.sLoot * (1 + this.lvl * .22) * (1 + this.best('goldf') / 100)); this.bag.gold += n; G.gold += n; this.ev('drop', { x: o.x, z: o.z, n: n + ' gold', r: 'gold' }); HOOK.loot(this, null); }
   hurt(h, d, el, from) {
     const S = h.S; if (h.down || h.roll > 0 || h.leap) return; if (from && S.thorns) { const t = S.thorns * rnd(1 - SPREAD.chaos, 1 + SPREAD.chaos); from.life -= t; if (from.life <= 0) this.kill(from, h); } if (R() * 100 < S.evade) return this.ev('miss', { x: h.x, z: h.z, n: 'dodged' }); if (R() * 100 < S.block) return this.ev('miss', { x: h.x, z: h.z, n: 'blocked' });
-    d *= rnd(.85, 1.15) * (1 - S.less / 100) * S.taken * (h.guard > 0 ? .6 : 1) * (R() * 100 < this.mod.mcrit ? 2 : 1); const M = this.mod, cut = (v, e) => v * (e === 'phys' ? 1 - S.arm / (S.arm + 60 + this.lvl * 9) : 1 - S[e] / 100); h.wardT = 2; let ch = cut(d * M.mchaos / 100, 'chaos'); // chaos goes straight through ward
+    d *= rnd(.85, 1.15) * (1 - S.less / 100) * S.taken * (h.guard > 0 ? .6 : 1) * (R() * 100 < this.mod.mcrit ? 2 : 1); const M = this.mod, cut = (v, e) => v * (e === 'phys' ? 1 - S.arm / (S.arm + 60 + this.lvl * 9) : 1 - (S[e] - (e === 'chaos' ? 0 : M.mpen)) / 100); h.wardT = 2; let ch = cut(d * M.mchaos / 100, 'chaos'); // chaos goes straight through ward
     d = cut(d, el) + cut(d * M.mfire / 100, 'fire') + cut(d * M.mcold / 100, 'cold') + cut(d * M.mlight / 100, 'lightning'); if (el === 'chaos') { ch += d; d = 0; }
-    if (S.mom) { const m = Math.min(h.mana, d * S.mom / 100); h.mana -= m; d -= m; } const w = Math.min(h.ward, d); h.ward -= w; h.life -= d - w + ch; d += ch; this.ev('hurt', { x: h.x, z: h.z, d });
+    if (S.mom) { const m = Math.min(h.mana, d * S.mom / 100); h.mana -= m; d -= m; } const w = Math.min(h.ward, d); h.ward -= w; h.life -= d - w + ch; d += ch;
+    for (const [k, n, v, top] of HEROAIL) if (M[k] && R() * 100 < M[k]) { const o = (h.ails || (h.ails = {}))[n] || (h.ails[n] = { d: 0, t: 0 }); if (o.t <= 0) o.d = 0; o.d = top ? Math.min(o.d + d * v, d * top) : Math.max(o.d, d * v); o.t = 4; }
+    if (M.mstun && !(h.stunCd > 0) && R() * 100 < M.mstun) { h.stunT = .6; h.stunCd = 2.5; h.whirl = 0; this.ev('miss', { x: h.x, z: h.z, n: 'stunned' }); } this.ev('hurt', { x: h.x, z: h.z, d });
   }
   target(m, up) { if (m.taunt && (m.tauntT > 0) && !m.taunt.down) return m.taunt; let b = null, s = 1e9; for (const h of up) { const q = (dist(m, h) + 2) / Math.sqrt(h.S.threat); if (q < s) { s = q; b = h; } } return b; }
   monsters(dt) {
@@ -587,7 +601,7 @@ class World {
       if (m.kind === 'boss' && see && (m.slam -= dt) <= 0) { m.slam = 4.2; m.atkT = .9; m.cd = 1; const l = this.biome.el, v = pick(up); this.zones.push({ id: uid(), x: h.x, z: h.z, r: 3.4, t: 1.15, T: 1.15, dmg: m.dmg * 1.9, el: l, foe: 1, look: 'slam' });
         if (m.life < m.max * .5) for (let i = 0; i < 3; i++) { const a = rnd(0, 6.3); this.zones.push({ id: uid(), x: v.x + Math.sin(a) * 4.5, z: v.z + Math.cos(a) * 4.5, r: 2.2, t: 1.5, T: 1.5, dmg: m.dmg * 1.3, el: l, foe: 1, look: 'slam' }); } }
       if (d < K.range + .4 && see) { m.face = Math.atan2(h.x - m.x, h.z - m.z); if (m.cd <= 0) { m.cd = 1 / (K.aps * (1 + this.mod.mspd / 100)); m.atkT = .3;
-          if (K.ranged) { const a = m.face; this.projs.push({ id: uid(), foe: 1, x: m.x, z: m.z, vx: Math.sin(a) * 8.5, vz: Math.cos(a) * 8.5, t: 1.6, dmg: m.dmg, el: m.el, look: 'bolt', r: .3, hit: [] }); } else this.hurt(h, m.dmg, m.kind === 'boss' ? 'phys' : m.el, m); } }
+          if (K.ranged) { for (let n = this.mod.mproj, i = 0; i <= n; i++) { const a = m.face + (i - n / 2) * .2; this.projs.push({ id: uid(), foe: 1, x: m.x, z: m.z, vx: Math.sin(a) * 8.5, vz: Math.cos(a) * 8.5, t: 1.6, dmg: m.dmg, el: m.el, look: 'bolt', r: .3, hit: [] }); } } else this.hurt(h, m.dmg, m.kind === 'boss' ? 'phys' : m.el, m); } }
       else if (see) this.step1(m, h.x - m.x, h.z - m.z, sp); else { if (fresh || !h.mf) h.mf = this.toField(cellAt(h.x, h.z)); this.follow(m, h.mf, sp); }
       for (const o of this.mons) if (o !== m) { const dx = m.x - o.x, dz = m.z - o.z, q = m.r + o.r, l = dx * dx + dz * dz; if (l < q * q && l > .0001) { const s = Math.sqrt(l), k = (q - s) * .25 / s; if (this.open(m.x + dx * k, m.z + dz * k)) { m.x += dx * k; m.z += dz * k; } } }
     }
@@ -697,4 +711,4 @@ function equip(h, it, want) { const key = want && !whyNot(h, it, want) ? want : 
 function refresh(h) { const p = partyOf(h), r = p && RUNS.get(p.id); if (r && r.world && r.phase === 'map') { const S = groupStats(r.world.hs.map(e => e.hero)); r.world.hs.forEach((e, i) => { const f = e.life / e.S.life; e.S = S[i]; if (!e.down) e.life = Math.max(1, f * S[i].life); r.world.curse(e); }); } }
 const gain = (h, it) => { const [k, g] = bestKey(h, it); return k ? g : -1; };
 function equipBest(h) { let n = 0; for (let pass = 0; pass < 2; pass++) for (const sl of ['weapon', 'offhand', 'helm', 'chest', 'gloves', 'boots', 'ring', 'ring', 'amulet']) { let b = null, g = .002; for (const it of G.stash) if (it.slot === sl) { if (sl === 'weapon' && h.gear.weapon && (KITS[it.wt].ai !== kitOf(h).ai || KITS[it.wt].cast !== kitOf(h).cast || (it.wt === 'bow') !== (h.gear.weapon.wt === 'bow'))) continue; const q = gain(h, it); if (q > g) { g = q; b = it; } } if (b) { equip(h, b); n++; } } return n; } // keeps the hero's fighting style
-if (typeof module !== 'undefined') { Object.assign(globalThis, { DROPW, RN1, RN2, LOOKS, GROUPS, typeOf, MAPFIX, CLASSES, AFFIX, KITS, SLOTS, TYPES, kitOf, mainGem, GEMS }); module.exports = { scaleHero, guestLevel, hitRange, weaponStats, isLocal, reweigh, equip, whyNot, groupStats, groupScale, World, makeHero, makeParty, goHome, tickParty, catchUp, equipBest, runOf, newGame, upgrade, makeMap, launch, setGem, makeGem, claimQuest, questState, GEMS, calc, makeItem, itemName, sellValue, useOrb, reqs, typeOf, ORBS, AFFIX, HOOK, setG: g => G = g, RUNS, mlvl, rowsFor }; }
+if (typeof module !== 'undefined') { Object.assign(globalThis, { resIn, DROPW, RN1, RN2, LOOKS, GROUPS, typeOf, MAPFIX, CLASSES, AFFIX, KITS, SLOTS, TYPES, kitOf, mainGem, GEMS }); module.exports = { scaleHero, guestLevel, hitRange, weaponStats, isLocal, reweigh, equip, whyNot, groupStats, groupScale, World, makeHero, makeParty, goHome, tickParty, catchUp, equipBest, runOf, newGame, upgrade, makeMap, launch, setGem, makeGem, claimQuest, questState, GEMS, calc, makeItem, itemName, sellValue, useOrb, reqs, typeOf, ORBS, AFFIX, HOOK, setG: g => G = g, RUNS, mlvl, rowsFor }; }
