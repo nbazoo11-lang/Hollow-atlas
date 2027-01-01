@@ -74,7 +74,7 @@ begin
   if jsonb_typeof(i) is distinct from 'object' or sl is null then return null; end if;
   if sl = 'gem' then
     if not coalesce((ru -> 'gems') ? (i ->> 'gem'), false) then return null; end if;
-    return jsonb_build_object('id', -nextval('atlas.ids'), 'slot', 'gem', 'gem', i ->> 'gem', 'tab', 'gems', 'lvl', 1, 'r', 0, 'aff', '[]'::jsonb, 'q', 0, 'roll', 1, 'ic', 0);
+    return jsonb_build_object('id', -nextval('atlas.ids'), 'slot', 'gem', 'gem', i ->> 'gem', 'tab', 'gems', 'lvl', round(atlas.num(i -> 'lvl', 1, 20, 1)), 'xp', round(atlas.num(i -> 'xp', 0, 1000000000, 0)), 'r', round(atlas.num(i -> 'r', 0, 3, 0)), 'aff', '[]'::jsonb, 'q', 0, 'roll', 1, 'ic', 0);
   end if;
   ty := case sl when 'weapon' then i ->> 'wt' when 'offhand' then i ->> 'ot' else sl end;
   if ty is null or (sl <> 'map' and (ru -> 'slot' ->> ty) is distinct from sl) then return null; end if;
@@ -233,7 +233,7 @@ end $$;
 -- p: {keys: [...], r, lvl, max, mod, min, sort, page}
 create or replace function public.market_browse(p jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare me uuid := auth.uid(); ks text[]; pr int := atlas.num(p -> 'r', 0, 2, 0); pl int := atlas.num(p -> 'lvl', 0, 100, 0); pm numeric := atlas.num(p -> 'max', 0, 1000000000, 0); md text := nullif(p ->> 'mod', ''); mn numeric := atlas.num(p -> 'min', 0, 1000000, 0); so text := p ->> 'sort'; pg int := atlas.num(p -> 'page', 0, 200, 0); out1 jsonb;
+declare me uuid := auth.uid(); ks text[]; pr int := atlas.num(p -> 'r', 0, 3, 0); pl int := atlas.num(p -> 'lvl', 0, 100, 0); pm numeric := atlas.num(p -> 'max', 0, 1000000000, 0); md text := nullif(p ->> 'mod', ''); mn numeric := atlas.num(p -> 'min', 0, 1000000, 0); so text := p ->> 'sort'; pg int := atlas.num(p -> 'page', 0, 200, 0); out1 jsonb;
 begin
   if me is null then raise exception 'Not signed in' using errcode = '28000'; end if;
   if jsonb_typeof(p -> 'keys') = 'array' and jsonb_array_length(p -> 'keys') > 0 then select array_agg(x) into ks from jsonb_array_elements_text(p -> 'keys') x; end if;
@@ -341,6 +341,11 @@ begin
   update public.shared_heroes set today = s.today + 1, day = current_date, total = total + 1 where player = s.player;
   return jsonb_build_object('ok', true, 'loot', t);
 end $$;
+
+-- Tells the game what this server can do, so it never sends something that would be lost.
+create or replace function public.game_features() returns jsonb language sql immutable set search_path = '' as $$ select '{"gems": 1}'::jsonb $$;
+revoke execute on function public.game_features() from public, anon;
+grant execute on function public.game_features() to authenticated;
 
 revoke execute on all functions in schema atlas from public, anon, authenticated;
 revoke execute on function public.market_sell(bigint, text, text, int, bigint), public.market_buy(bigint, bigint), public.market_cancel(bigint), public.market_browse(jsonb), public.market_mine(), public.mail_take(bigint), public.share_hero(bigint), public.heroes_browse(text, int), public.hero_helped(bigint, int) from public, anon;

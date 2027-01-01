@@ -58,11 +58,30 @@ const GEMS = {
   burnarrow: { kind: 'arrow', n: 'Burning arrow', el: 'fire', conv: 1, hit: 1.35, boom: 1.8, extra: .4, ign: 35, eff: 1.5, d: 'A flaming arrow that sets off a small fire explosion and can set the target alight.' },
   iceshot: { kind: 'arrow', n: 'Ice shot', el: 'cold', conv: 1, hit: 1.2, cone: 4.5, extra: .55, freeze: 15, slow: 2.5, eff: 1.25, d: 'An arrow of ice that blasts a cone of cold out of the back of its target.' },
 };
+// Gems drop in four rarities and grow from level 1 to 20 while a hero uses them. Damage is GEMDMG x (1 + GEMLV for every level after the first).
+// Rare and epic gems also change how the skill works: GEMUP holds what each of the two replaces. They are meant to be a story, not a plan: see GEMDROP
+const GEMR = ['Common', 'Magic', 'Rare', 'Epic'], GEMDMG = [1, 1.15, 1.4, 2], GEMLV = .08, GEMMAX = 20, GEMDROP = [[0, 74.934], [1, 25], [2, .06], [3, .006]];
+const GEMUP = {
+  molten: [{ n2: 6, eff: 2.1, up: 'Throws twice as many molten balls' }, { n2: 12, extra: .7, eff: 3.6, up: 'Erupts: four times the molten balls, and each hits harder' }],
+  lightning: [{ n2: 6, eff: 1.75, up: 'Sends out twice as many bolts' }, { n2: 14, extra: .6, eff: 3, up: 'A storm of bolts flies out in almost every direction' }],
+  glacial: [{ freeze: 50, boom: 2.2, extra: .5, eff: 1.9, up: 'Every hit sets off a burst of frost' }, { freeze: 80, boom: 3.8, extra: 1, eff: 3, up: 'Every hit sets off a huge frost nova at full damage' }],
+  fireball: [{ more: 1, boom: 2.6, eff: 1.9, up: 'Throws 2 fireballs with larger explosions' }, { more: 3, boom: 3.2, ground: .8, eff: 3.3, up: 'Throws 4 huge fireballs and turns the ground into an inferno' }],
+  frostbolt: [{ more: 2, eff: 1.5, up: 'Fires 3 lances at once' }, { more: 6, pierce: 9, eff: 2.6, up: 'Fires 7 lances that pierce everything in their way' }],
+  arc: [{ jumps: 8, keep: .97, eff: 1.8, up: 'Jumps to twice as many monsters and barely weakens' }, { jumps: 18, keep: 1.06, eff: 3, up: 'Jumps to 18 monsters and grows stronger with every jump' }],
+  lightarrow: [{ more: 1, boom: 2.5, extra: .4, eff: 1.9, up: 'Shoots 2 arrows with larger bursts' }, { more: 3, pierce: 9, boom: 3.2, extra: .6, eff: 3.3, up: 'Shoots 4 arrows that pierce everything and burst wide' }],
+  burnarrow: [{ boom: 2.6, extra: .7, eff: 2, up: 'A much larger explosion' }, { more: 2, boom: 3.4, extra: 1, eff: 3.5, up: 'Shoots 3 arrows, each exploding for full damage' }],
+  iceshot: [{ cone: 6, extra: .8, eff: 1.75, up: 'A longer, harder cone of ice' }, { more: 2, cone: 8, extra: 1.1, freeze: 45, eff: 3.2, up: 'Shoots 3 arrows, and the cones hit harder than the arrows' }],
+};
+const gemData = it => it.r >= 2 ? Object.assign({}, GEMS[it.gem], GEMUP[it.gem][it.r - 2]) : GEMS[it.gem], gemLvMul = l => 1 + GEMLV * (clamp(l || 1, 1, GEMMAX) - 1), gemPower = it => GEMDMG[it.r || 0] * gemLvMul(it.lvl);
+// A gem worn from the start is level 10 when its hero is about 42 and level 20 when they are about 88
+const gemHeroLv = g => 1 + (g - 1) * 4.6, gemLevelFor = heroLv => clamp(Math.floor((heroLv - 1) / 4.6) + 1, 1, GEMMAX);
+const gemNeed = g => { let s = 0; const a = gemHeroLv(g), b = gemHeroLv(g + 1); for (let l = Math.floor(a); l < b; l++) s += xpNeed(l) * (Math.min(b, l + 1) - Math.max(a, l)); return Math.round(s); };
+function gemXp(h, x) { const it = mainGem(h); if (!it || it.lvl >= GEMMAX) return; it.xp = (it.xp || 0) + x; let up = 0; while (it.lvl < GEMMAX && it.xp >= gemNeed(it.lvl)) { it.xp -= gemNeed(it.lvl); it.lvl++; up++; } if (it.lvl >= GEMMAX) it.xp = 0; if (up) HOOK.gemLevel(h, it); }
 const LINKS = [6, 6, 4, 4, 4], OPEN = [1, 0, 0, 0, 0]; // five skills: two with six sockets, three with four. OPEN: how many sockets of each can be used so far. Supports come later
 const isMelee = K => K.ai === 'melee';
 const gemWorks = (g, K, h) => g.kind === 'spell' || (g.kind === 'arrow' ? !!h.gear.weapon && h.gear.weapon.wt === 'bow' : isMelee(K));
 const mainGem = h => h.links && h.links[0] && h.links[0][0] || null, gemCost = h => +(3 + h.lvl * .05).toFixed(1);
-const makeGem = k => ({ id: uid(), slot: 'gem', gem: k, tab: 'gems', lvl: 1, r: 0, aff: [], q: 0, roll: 1, ic: 0 });
+const makeGem = (k, r = 0) => ({ id: uid(), slot: 'gem', gem: k, tab: 'gems', lvl: 1, xp: 0, r, aff: [], q: 0, roll: 1, ic: 0 });
 const QUESTS = { first: { n: 'First steps', d: 'Clear any map.', done: () => G.best >= 1, reward: Object.keys(GEMS) } };
 const questState = k => G.quests && G.quests[k] ? 'claimed' : QUESTS[k].done() ? 'ready' : 'open';
 function claimQuest(k, gem) { if (questState(k) !== 'ready' || !QUESTS[k].reward.includes(gem)) return null; G.quests = Object.assign({}, G.quests, { [k]: 2 }); const it = makeGem(gem); G.stash.push(it);
@@ -241,6 +260,7 @@ function fillAffixes(it) {
 }
 const baseName = it => { if (it.slot === 'gem') return GEMS[it.gem].n; if (it.slot === 'map') return BIOMES[it.area].n + ' map'; const m = clamp(Math.floor(it.lvl / 22), 0, 3), ty = typeOf(it); if (it.slot === 'weapon') return METALS[m] + ' ' + it.wt; if (JEWN[ty]) return JEWN[ty][m]; const a = it.at || 's'; return ARMOURN[a][m] + ' ' + ARMOURT[ty][a === 's' || a === 'sd' ? 0 : a === 'd' || a === 'di' ? 1 : 2]; };
 function itemName(it) {
+  if (it.slot === 'gem') return (it.r ? GEMR[it.r] + ' ' + GEMS[it.gem].n.toLowerCase() : GEMS[it.gem].n);
   if (it.r === 2) return it.rn;
   let n = baseName(it);
   if (it.r === 1) { const w = a => fixOf(it, a.k).n[clamp(Math.floor((fixOf(it, a.k).T - a.t) / fixOf(it, a.k).T * 3), 0, 2)], p = it.aff.find(a => fixOf(it, a.k).p), s = it.aff.find(a => !fixOf(it, a.k).p);
@@ -301,7 +321,7 @@ function shopBuy(i) { const s = shopNow(), o = s.list[i]; if (!o || G.gold < o.p
   if (o.item) { const room = t => G.stash.filter(q => (q.tab || 0) === t).length < STASH, tab = o.item.slot === 'map' ? (room('maps') ? 'maps' : undefined) : [...G.tabs.keys()].slice(1).concat(0).find(room); if (tab === undefined) return { full: 1 }; o.item.tab = tab; G.stash.push(o.item); } else addTo(G.orbs, { [o.key]: o.qty });
   G.gold -= o.price; s.list.splice(i, 1); return o; }
 function shopReroll() { if (G.gold < REROLL) return false; G.gold -= REROLL; shopNow().list = shopStock(); return true; } // the six hours keep running
-function sellValue(it) { if (it.slot === 'gem') return 16; return Math.ceil(worth(it) * SELLQ); }
+function sellValue(it) { if (it.slot === 'gem') return [16, 30, 2000, 20000][it.r || 0]; return Math.ceil(worth(it) * SELLQ); }
 
 /* ---------- heroes ---------- */
 const NAMES = ['Brannoc', 'Isolde', 'Tamsin', 'Corvane', 'Merrit', 'Oswin', 'Hesper', 'Dagny', 'Ruark', 'Ysolt', 'Fenn', 'Maelis', 'Torvald', 'Wren', 'Sable', 'Iden'];
@@ -355,11 +375,12 @@ function calcHand(h, hand) {
     ign: s.ign, bleed: s.bleed, poison: s.poison, shock: s.shock, freeze: s.freeze + (s.chill ? 100 : 0), ail: 1 + s.ail / 100, lone: s.lone,
     threat: K.threat * (1 + s.threat / 100) * (1 + s.mThreat / 100), heal: 1 + s.heal / 100, aDmg: s.aDmg * au, aReg: s.aReg * au, aLess: s.aLess * au, aLife: s.aLife * au, aDef: s.aDef * au, aRes: s.aRes * au, aSpd: s.aSpd * au, aCrit: s.aCrit * au, aMana: s.aMana * au, buffs: au, proj: s.proj, evade: Math.min(DODGE.cap, dodgeOf(ev, h.lvl) + s.evade), rollq: 1 + s.rollq / 100,
   };
-  const gem = mainGem(h), gd = gem && GEMS[gem.gem]; o.gem = gem ? gem.gem : ''; o.sk = null;
+  const gem = mainGem(h), gd = gem && gemData(gem); o.gem = gem ? gem.gem : ''; o.sk = null;
   if (gd && gemWorks(gd, K, h)) {
     const more = Math.max(.2, 1 + s.mDmg / 100); let p;
     if (gd.kind === 'spell') p = { phys: 0, fire: 0, cold: 0, lightning: 0, chaos: 0, [gd.el]: (7 + h.lvl * 1.25) * (1 + h.lvl * .038) * gd.base * (1 + (s.ispell + I10 + inc[gd.el] + s.iall) / 100) * more };
     else { const lvl = h.lvl * .02, mv = raw.phys * gd.conv; p = Object.assign({}, parts); p.phys = parts.phys * (1 - gd.conv); p[gd.el] += mv * (1 + (inc.phys + inc[gd.el] + all) / 100 + lvl) * more; } // converted damage is helped by increases to both what it was and what it became
+    { const gp = gemPower(gem); for (const e in p) p[e] *= gp; }
     let sum = 0; for (const e in p) sum += p[e]; const sp = gd.kind === 'spell';
     const ss = Object.assign({}, sps); if (sp) ss[gd.el] = SPREAD[gd.el] * .8; else { const own = parts[gd.el], got = p[gd.el] - own; if (p[gd.el] > 0) ss[gd.el] = (own * sps[gd.el] + got * sps.phys) / p[gd.el]; }
     o.sk = { id: gem.gem, g: gd, parts: p, sps: ss, hit: sum, ele: sum ? 1 - p.phys / sum : 0, el: gd.el, mp: +(gemCost(h) * (sp ? 1 : K.sec / .8)).toFixed(1), range: gd.range || K.range, aps: sp ? gd.aps * Math.max(.4, 1 + s.cspd / 100) : o.aps, crit: sp ? clamp((5 + (gd.crit || 0)) * (1 + (s.crit + D10) / 100), 0, 80) : o.crit, cmul: o.cmul + (gd.cmul || 0) }; }
@@ -392,6 +413,8 @@ const emptyBag = () => ({ items: [], orbs: {}, mats: {}, gold: 0 });
 
 const PORTALS = 3; // times each hero may come back into a map before they are out of it
 // Every hero after the first multiplies how hard the map is, and how much it gives. Counts every hero on the map, whoever they belong to.
+// Monsters are built for a hero whose gem has kept up with them, and then a little tougher than that
+const TOUGH = 1.25, tough = tier => TOUGH * gemLvMul(gemLevelFor(tier + 3) + ((tier + 2) / 4.6) % 1);
 const groupScale = n => ({ life: 2 ** (n - 1), dmg: 1.6 ** (n - 1), loot: 1.6 ** (n - 1), find: 1.3 ** (n - 1) });
 function rollHit(parts, sps) { let a = 0, b = 0; for (const e in parts) if (parts[e] > 0) { a += parts[e]; b += parts[e] * rnd(1 - sps[e], 1 + sps[e]); } return a ? b / a : 1; } // every kind of damage in a hit rolls its own range
 function hitRange(q, k = 1) { let lo = 0, hi = 0; for (const e in q.parts) { lo += q.parts[e] * (1 - q.sps[e]); hi += q.parts[e] * (1 + q.sps[e]); } return [Math.max(1, lo * k), Math.max(2, hi * k)]; }
@@ -448,7 +471,7 @@ class World {
   }
   addMon(kind, x, z, rar, room) {
     if (!this.open(x, z)) { x = this.rooms[room].x + rnd(-1, 1); z = this.rooms[room].z + rnd(-1, 1); }
-    const k = KINDS[kind], L = this.lvl, bs = kind === 'boss' ? 1 + this.mod.mboss / 100 : 1, life = this.sLife * bs * (1 + this.mod.mlife / 100) * 11 * Math.pow(1 + L * .17, 2) * Math.pow(1.04, this.tier) * (1 + Math.max(0, this.tier - 50) * .006) * k.life * [1, 1.8, 3][kind === 'boss' ? 0 : rar];
+    const k = KINDS[kind], L = this.lvl, bs = kind === 'boss' ? 1 + this.mod.mboss / 100 : 1, life = this.sLife * tough(this.tier) * bs * (1 + this.mod.mlife / 100) * 11 * Math.pow(1 + L * .17, 2) * Math.pow(1.04, this.tier) * (1 + Math.max(0, this.tier - 50) * .006) * k.life * [1, 1.8, 3][kind === 'boss' ? 0 : rar];
     const m = { id: uid(), kind, x, z, rar, room, life, max: life, dmg: this.sDmg * bs * (1 + this.mod.mdmg / 100) * 6.2 * Math.pow(1 + L * .16, 1.55) * Math.pow(1.0105, this.tier) * (1 + Math.max(0, this.tier - 50) * .005) * k.dmg * (rar && kind !== 'boss' ? 1.2 : 1), el: kind === 'caster' || kind === 'boss' ? this.biome.el : 'phys', spd: k.spd * (1 + this.mod.mspd / 100), r: k.r * (rar && kind !== 'boss' ? 1.12 : 1), cd: rnd(0, 1), slam: 3, slow: 0, aggro: false, face: rnd(0, 6), hitT: 0, atkT: 0, ph: rnd(0, 6), moving: false };
     if (kind === 'boss' && (MAMA.everywhere || this.biome === BIOMES[0])) m.mama = 1; this.mons.push(m); return m;
   }
@@ -535,6 +558,7 @@ class World {
     if (heavy || R() < .3) this.chip(h.x + Math.sin(h.face) * 1.6, h.z + Math.cos(h.face) * 1.6, S.K.th ? 2 : 1.4);
     const inArc = o => { const d = dist(h, o); if (d > r * a + o.r) return false; let q = Math.abs(Math.atan2(o.x - h.x, o.z - h.z) - h.face); if (q > Math.PI) q = 2 * Math.PI - q; return q < 1.25 || d < .9; }, tx = t.x, tz = t.z;
     for (const m of [...this.mons]) if (m === t || inArc(m)) this.hit(h, m, g.hit, sk.el, 0, sk); for (const p of [...this.props]) if (inArc(p)) this.crack(p, h);
+    if (g.boom) this.burst({ by: h, sk, vx: Math.sin(h.face), vz: Math.cos(h.face) }, { id: t.id, x: tx, z: tz, self: t });
     const n = g.n2 ? g.n2 + S.proj : 0;
     if (sk.id === 'molten') for (let i = 0; i < n; i++) { const b = i / n * 6.283 + rnd(-.6, .6), d = rnd(1.1, 3) * Math.sqrt(a); this.zones.push({ id: uid(), by: h, sk, x0: tx, z0: tz, x: tx + Math.sin(b) * d, z: tz + Math.cos(b) * d, r: 1.5 * a, t: .42 + i * .05, T: .42 + i * .05, mult: g.extra, el: 'fire', look: 'ball' }); }
     if (sk.id === 'lightning') for (let i = 0; i < n; i++) { const b = h.face + (i - (n - 1) / 2) * .42; this.projs.push({ id: uid(), by: h, sk, x: tx, z: tz, vx: Math.sin(b) * 17, vz: Math.cos(b) * 17, t: .55, mult: g.extra, el: 'lightning', look: 'spark', r: .4, pierce: 4, hit: [t.id] }); }
@@ -542,17 +566,17 @@ class World {
   use(h, sk) { h.mana -= sk.mp; h.anim = 0; h.castT = .3; h.swing = 1 / (sk.aps * (h.buff > 0 ? 1.2 : 1)); this.ev('cast', { id: h.id, cls: 'shot', el: sk.el, sk: sk.id }); }
   shoot(h, t, sk, n, gap, v, o) { for (let i = 0; i < n; i++) { const b = h.face + (i - (n - 1) / 2) * gap; this.projs.push(Object.assign({ id: uid(), by: h, sk, x: h.x, z: h.z, vx: Math.sin(b) * v, vz: Math.cos(b) * v, t: 16 / v, mult: 1, el: sk.el, r: .35, pierce: 0, hit: [], free: dist(h, t) }, o)); } }
   spell(h, t, sk) {
-    const S = h.S, a = S.area, g = sk.g, n = 1 + S.proj; this.use(h, sk);
+    const S = h.S, a = S.area, g = sk.g, n = 1 + S.proj + (g.more || 0); this.use(h, sk);
     if (sk.id === 'fireball') return this.shoot(h, t, sk, n, .22, 15, { look: 'fire', boom: g.boom * a, ground: g.ground });
-    if (sk.id === 'frostbolt') return this.shoot(h, t, sk, n, .14, 22, { look: 'lance', r: .4 });
+    if (sk.id === 'frostbolt') return this.shoot(h, t, sk, n, .14, 22, { look: 'lance', r: .4, pierce: g.pierce || 0 });
     const pts = [{ x: h.x, z: h.z }], done = new Set(); let cur = t, mult = 1; // arc: straight to the target, then on to the nearest monster it has not touched
     for (let i = 0; i <= g.jumps + S.proj && cur; i++) { pts.push({ x: cur.x, z: cur.z }); done.add(cur); const from = { x: cur.x, z: cur.z }; this.hit(h, cur, mult, 'lightning', 0, sk); mult *= g.keep; cur = null; let b = 5 * a; for (const m of this.mons) { const d = dist(from, m); if (!done.has(m) && d < b) { b = d; cur = m; } } }
     this.ev('chain', { pts });
   }
-  arrow(h, t, sk) { this.use(h, sk); this.shoot(h, t, sk, 1 + h.S.proj, .12, 22, { look: 'arrow', pierce: sk.g.pierce || 0, mult: sk.g.hit, burst: 1 }); }
+  arrow(h, t, sk) { this.use(h, sk); this.shoot(h, t, sk, 1 + h.S.proj + (sk.g.more || 0), .12, 22, { look: 'arrow', pierce: sk.g.pierce || 0, mult: sk.g.hit, burst: 1 }); }
   burst(p, o) { // what a skill arrow does to whatever stands around the monster it hit
     const h = p.by, sk = p.sk, g = sk.g, a = h.S.area;
-    if (g.boom) { const r = g.boom * a; this.ev('boom', { x: o.x, z: o.z, r: r * .85, el: sk.el }); for (const m of [...this.mons]) if (m !== o && dist(m, o) < r + m.r) this.hit(h, m, g.extra, sk.el, 0, sk); for (const q of [...this.props]) if (dist(q, o) < r + q.r) this.crack(q, { x: o.x, z: o.z, by: h }); }
+    if (g.boom) { const r = g.boom * a; this.ev('boom', { x: o.x, z: o.z, r: r * .85, el: sk.el }); for (const m of [...this.mons]) if (m !== o && m !== o.self && dist(m, o) < r + m.r) this.hit(h, m, g.extra, sk.el, 0, sk); for (const q of [...this.props]) if (dist(q, o) < r + q.r) this.crack(q, { x: o.x, z: o.z, by: h }); }
     if (g.cone) { const face = Math.atan2(p.vx, p.vz), r = g.cone * a; this.ev('cone', { x: o.x, z: o.z, face, r }); const inside = m => { if (dist(m, o) > r + m.r) return false; let q = Math.abs(Math.atan2(m.x - o.x, m.z - o.z) - face); if (q > Math.PI) q = 2 * Math.PI - q; return q < .65; }; for (const m of [...this.mons]) if (m !== o && inside(m)) this.hit(h, m, g.extra, sk.el, 0, sk); for (const q of [...this.props]) if (inside(q)) this.crack(q, { x: o.x, z: o.z, by: h }); }
   }
   ground(h, x, z, r, sk, share) { // burning ground: damage every second to whatever stands in it. Patches from one hero do not add up
@@ -611,7 +635,7 @@ class World {
   }
   // Loot is yours the moment it is picked up. The bag only remembers it for the end-of-map summary.
   dropItem(o, bonus) { const it = makeItem(this.lvl + (o.kind === 'boss' ? 2 : 0), rollRarity(this.luck('find'), bonus), R() < .35 ? pick(this.biome.lean) : undefined); this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: itemName(it), r: it.r }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
-  dropGem(o) { const it = makeGem(pick(Object.keys(GEMS))); this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: itemName(it) + ' gem', r: 'gem' }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
+  dropGem(o) { const it = makeGem(pick(Object.keys(GEMS)), weighted(GEMDROP)); this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: itemName(it) + ' gem', r: 'gem', hype: it.r > 1 ? it.r : 0 }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
   dropMap(o) { const f = this.luck('find') / 100, t = rollMapTier(this.tier), it = makeMap(t, weighted([[0, 60], [1, 30 * (1 + f + t / 40)], [2, 7 * (1 + f + t / 20)]])); this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: 'Tier ' + t + ' map', r: 'map' }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
   dropOrb(o) { const k = weighted(Object.keys(ORBS).map(k => [k, ORBS[k].w])); addTo(this.bag.orbs, { [k]: 1 }); addTo(G.orbs, { [k]: 1 }); this.ev('drop', { x: o.x, z: o.z, n: ORBS[k].n, r: 'orb' }); HOOK.loot(this, null); }
   dropMat(o, k) { const n = Math.floor(MATQ[k] * this.sLoot + R()); if (!n) return; addTo(this.bag.mats, { [k]: n }); addTo(G.mats, { [k]: n }); this.ev('drop', { x: o.x, z: o.z, n: n + ' ' + MATS[k].toLowerCase(), r: 'mat' }); HOOK.loot(this, null); }
@@ -666,7 +690,7 @@ class World {
 
 /* ---------- the company: shared state, groups, runs ---------- */
 let G = null; const RUNS = new Map(); // group id -> { phase, t, world }
-const HOOK = { loot() {}, home() {}, delivered() {}, failed() {}, level() {} };
+const HOOK = { loot() {}, home() {}, delivered() {}, failed() {}, level() {}, gemLevel() {} };
 const makeParty = ids => ({ id: uid(), members: ids, tier: 1, orders: 'full', next: 'gray', free: { tier: 1, area: 0 }, map: null, clears: 0 }); // next, after resting: rest, gray (the free map again) or maps (use maps from the stash first)
 const GROUP_MAX = 3;
 const topFree = () => Math.max(1, G.best);
@@ -676,7 +700,7 @@ const nextMap = () => G.stash.filter(i => i.slot === 'map' && i.tier <= topFree(
 function takeMap(it) { const i = G.stash.indexOf(it); if (i >= 0) G.stash.splice(i, 1); return it; }
 function newGame() {
   const h = makeHero('', pick(NAMES), pick(LOOKS));
-  return { v: 5, wv: 2, treeV: 2, gold: 60, orbs: { kindle: 2, shift: 2 }, mats: { iron: 6, hide: 6, dust: 6 }, stash: [makeItem(1, 0, 'chest'), makeItem(1, 0, 'ring')].map(i => (i.tab = 0, i)), heroes: [h], parties: [], best: 0, filter: 0, speed: 1, saved: 0, tabs: ['New loot', 'Keep', 'To craft', 'Group gear'] };
+  return { v: 5, wv: 2, treeV: 2, gemV: 1, gold: 60, orbs: { kindle: 2, shift: 2 }, mats: { iron: 6, hide: 6, dust: 6 }, stash: [makeItem(1, 0, 'chest'), makeItem(1, 0, 'ring')].map(i => (i.tab = 0, i)), heroes: [h], parties: [], best: 0, filter: 0, speed: 1, saved: 0, tabs: ['New loot', 'Keep', 'To craft', 'Group gear'] };
 }
 function migrate(g) { // games saved before the five starting classes and the camp
   if (!g || g.v !== 2) return g; const M = { reaver: 'shambles', warden: 'bastion', chanter: 'choir', pyro: 'kiln', storm: 'squall', ranger: 'chase' };
@@ -698,7 +722,7 @@ function scaleItem(it, il) { if (!it || it.slot === 'gem' || it.lvl <= il) retur
 function scaleTree(h, pts) { const all = new Set(h.tree || []); if (all.size <= pts || !h.cls) return h.tree || []; const own = new Set([TREE.starts[h.cls]]), out = []; // walks their own tree again, nearest notable first, until the points run out
   while (out.length < pts) { const prev = new Map([...own].map(i => [i, -1])), q = [...own]; let hit = -1, near = -1; for (let i = 0; i < q.length && hit < 0; i++) for (const n of TREE.nodes[q[i]].adj) if (all.has(n) && !prev.has(n)) { prev.set(n, q[i]); q.push(n); if (near < 0) near = n; if (TREE.nodes[n].n) { hit = n; break; } }
     if (hit < 0) hit = near; if (hit < 0) break; const path = []; for (let c = hit; !own.has(c); c = prev.get(c)) path.unshift(c); for (const c of path) if (out.length < pts) { own.add(c); out.push(c); } } return out; }
-function scaleHero(h, tier) { const lvl = Math.min(h.lvl, guestLevel(tier)), il = mlvl(tier), off = calc(h).off, gear = {}; for (const k in h.gear) if (!off.includes(k)) gear[k] = scaleItem(h.gear[k], il); return Object.assign({}, h, { lvl, gear, tree: scaleTree(h, lvl - 1 + (h.bonusPts || 0)), scaled: 1 }); }
+function scaleHero(h, tier) { const lvl = Math.min(h.lvl, guestLevel(tier)), il = mlvl(tier), off = calc(h).off, gear = {}; for (const k in h.gear) if (!off.includes(k)) gear[k] = scaleItem(h.gear[k], il); return Object.assign({}, h, { lvl, gear, tree: scaleTree(h, lvl - 1 + (h.bonusPts || 0)), links: h.links && h.links.map(L => L.map(g => g && Object.assign({}, g, { lvl: Math.min(g.lvl || 1, gemLevelFor(lvl)) }))), scaled: 1 }); }
 // Borrowed heroes (online only) stand in G.guests with a negative id. They fight like anyone else and count for the group size, but earn nothing here: their owner gets a reward from the server
 const heroOf = id => G.heroes.find(h => h.id === id) || (G.guests || []).find(h => h.id === id);
 const partyOf = h => G.parties.find(p => p.members.includes(h.id));
@@ -709,7 +733,8 @@ function goHome(h) { leaveParty(h); }
 function launch(ids, o) { // the map device: who goes, which map, and what to do afterwards
   for (const id of ids) leaveParty(heroOf(id)); const p = makeParty(ids.slice(0, GROUP_MAX)); p.next = o.next || 'gray'; p.orders = o.orders || 'full'; p.free = { tier: clamp(o.tier || 1, 1, topFree()), area: o.area || 0 }; if (o.map) p.map = takeMap(o.map); G.parties.push(p); runOf(p).t = 3; return p; }
 function restart(p) { const r = RUNS.get(p.id); if (r) { if (r.phase === 'map') p.map = null; r.phase = 'camp'; r.t = 4; r.world = null; r.fresh = 1; } } // walking out of a map gives it up
-function stashAdd(it) { if (it.slot === 'gem') { if (G.stash.filter(i => i.slot === 'gem').length >= STASH) { G.gold += sellValue(it); return false; } G.stash.push(it); return true; } // new loot lands in the first tab; when that is full the poorest item there is sold to make room
+function stashAdd(it) { if (it.slot === 'gem') { const L = G.stash.filter(i => i.slot === 'gem'); if (L.length >= STASH && it.r < 2) { const w = L.reduce((a, b) => b.r < a.r || b.r === a.r && b.lvl < a.lvl ? b : a); if (w.r >= it.r) { G.gold += sellValue(it); return false; } G.gold += sellValue(w); G.stash.splice(G.stash.indexOf(w), 1); } G.stash.push(it); return true; } // a rare or epic gem is never sold to make room
+  // new loot lands in the first tab; when that is full the poorest item there is sold to make room
   if (it.slot === 'map') { it.tab = 'maps'; const L = G.stash.filter(i => i.slot === 'map'); if (L.length >= STASH) { const w = L.reduce((a, b) => b.tier < a.tier ? b : a); if (w.tier > it.tier) { G.gold += sellValue(it); return false; } G.gold += sellValue(w); G.stash.splice(G.stash.indexOf(w), 1); } G.stash.push(it); return true; }
   it.tab = 0; if (it.r < G.filter) { G.gold += sellValue(it); return false; }
   const here = G.stash.filter(i => !i.tab); if (here.length >= STASH) { const worst = here.reduce((a, b) => b.r < a.r || b.r === a.r && sellValue(b) < sellValue(a) ? b : a); if (worst.r > it.r) { G.gold += sellValue(it); return false; } G.gold += sellValue(worst); G.stash.splice(G.stash.indexOf(worst), 1); }
@@ -718,7 +743,7 @@ function stashAdd(it) { if (it.slot === 'gem') { if (G.stash.filter(i => i.slot 
 function giveXp(h, x) { if (h.lvl >= 100) return; h.xp += x; let up = 0; while (h.lvl < 100 && h.xp >= xpNeed(h.lvl)) { h.xp -= xpNeed(h.lvl); h.lvl++; up++; } if (up) { if (h.auto) autoSpend(h, h.auto); HOOK.level(h); } }
 function finishRun(p, w) {
   const b = w.bag, lost = w.dead, items = b.items, scrapped = items.filter(i => i.scrapped).length, each = w.xp * (lost ? .5 : 1) * (.45 + .55 / w.size);
-  for (const e of w.hs) { if (e.hero.guest) continue; if (!lost) e.hero.top = Math.max(e.hero.top || 0, w.tier); giveXp(e.hero, each); e.hero.kills += w.kills; lost ? e.hero.deaths++ : e.hero.clears++; }
+  for (const e of w.hs) { if (e.hero.guest) continue; if (!lost) e.hero.top = Math.max(e.hero.top || 0, w.tier); giveXp(e.hero, each); gemXp(e.hero, each); e.hero.kills += w.kills; lost ? e.hero.deaths++ : e.hero.clears++; }
   const T = p.tally; if (T) { T.items += items.length; T.gold += b.gold; T.xp += each; T.maps += lost ? 0 : 1; T.kills += w.kills; addTo(T.orbs, b.orbs); addTo(T.mats, b.mats); }
   const rep = { party: p, names: w.hs.map(e => e.hero.name), tier: w.tier, lost, items, kept: items.length - scrapped, scrapped, orbs: b.orbs, mats: b.mats, gold: b.gold, t: w.t, kills: w.kills, unlocked: 0 };
   rep.map = w.map; p.map = null; if (!lost) { p.clears++; if (w.tier > G.best) { const top = p.free.tier >= topFree(); G.best = w.tier; rep.unlocked = w.tier; if (top) p.free.tier = G.best; } }
@@ -738,7 +763,7 @@ function catchUp(sec) {
   for (const p of [...G.parties]) { if (p.next === 'rest' && runOf(p).phase !== 'map') continue; const real = Math.min(sec, 240); p.tally = { items: 0, gold: 0, xp: 0, maps: 0, kills: 0, orbs: {}, mats: {} };
     for (let t = 0; t < real; t += 1 / 15) { tickParty(p, 1 / 15); const w = runOf(p).world; if (w) w.events.length = 0; }
     const T = p.tally, k = p.next === 'rest' ? 0 : (sec - real) / real; delete p.tally; const mul = o => { const q = {}; for (const e in o) q[e] = Math.round(o[e] * k); return q; };
-    if (k > 0) { const n = Math.round(T.items * k); for (let i = 0; i < Math.min(n, 30); i++) stashAdd(makeItem(mlvl(p.tier), rollRarity(0, .4))); G.gold += Math.max(0, n - 30) * Math.ceil((2 + mlvl(p.tier)) * SELLQ); addTo(G.orbs, mul(T.orbs)); addTo(G.mats, mul(T.mats)); G.gold += Math.round(T.gold * k); p.clears += Math.round(T.maps * k); for (const h of heroesOf(p)) { if (h.guest) continue; giveXp(h, T.xp * k * .7); h.clears += Math.round(T.maps * k); h.kills += Math.round(T.kills * k); } }
+    if (k > 0) { const n = Math.round(T.items * k); for (let i = 0; i < Math.min(n, 30); i++) stashAdd(makeItem(mlvl(p.tier), rollRarity(0, .4))); G.gold += Math.max(0, n - 30) * Math.ceil((2 + mlvl(p.tier)) * SELLQ); addTo(G.orbs, mul(T.orbs)); addTo(G.mats, mul(T.mats)); G.gold += Math.round(T.gold * k); p.clears += Math.round(T.maps * k); for (const h of heroesOf(p)) { if (h.guest) continue; giveXp(h, T.xp * k * .7); gemXp(h, T.xp * k * .7); h.clears += Math.round(T.maps * k); h.kills += Math.round(T.kills * k); } }
     sum.items += Math.round(T.items * (1 + k)); sum.gold += Math.round(T.gold * (1 + k)); sum.maps += Math.round(T.maps * (1 + k)); for (const o in T.orbs) sum.orbs += Math.round(T.orbs[o] * (1 + k)); }
   return sum;
 }
@@ -747,4 +772,4 @@ function equip(h, it, want) { const key = want && !whyNot(h, it, want) ? want : 
 function refresh(h) { const p = partyOf(h), r = p && RUNS.get(p.id); if (r && r.world && r.phase === 'map') { const S = groupStats(r.world.hs.map(e => e.hero)); r.world.hs.forEach((e, i) => { const f = e.life / e.S.life; e.S = S[i]; if (!e.down) e.life = Math.max(1, f * S[i].life); r.world.curse(e); }); } }
 const gain = (h, it) => { const [k, g] = bestKey(h, it); return k ? g : -1; };
 function equipBest(h) { let n = 0; for (let pass = 0; pass < 2; pass++) for (const sl of ['weapon', 'offhand', 'helm', 'chest', 'gloves', 'boots', 'ring', 'ring', 'amulet']) { let b = null, g = .002; for (const it of G.stash) if (it.slot === sl) { if (sl === 'weapon' && h.gear.weapon && (KITS[it.wt].ai !== kitOf(h).ai || KITS[it.wt].cast !== kitOf(h).cast || (it.wt === 'bow') !== (h.gear.weapon.wt === 'bow'))) continue; const q = gain(h, it); if (q > g) { g = q; b = it; } } if (b) { equip(h, b); n++; } } return n; } // keeps the hero's fighting style
-if (typeof module !== 'undefined') { Object.assign(globalThis, { DODGE, WARD, dodgeOf, GROUP_MAX, RES_TIER, resIn, DROPW, RN1, RN2, LOOKS, GROUPS, typeOf, MAPFIX, CLASSES, AFFIX, KITS, SLOTS, TYPES, kitOf, mainGem, GEMS }); module.exports = { scaleHero, guestLevel, hitRange, weaponStats, isLocal, reweigh, equip, whyNot, groupStats, groupScale, World, makeHero, makeParty, goHome, tickParty, catchUp, equipBest, runOf, newGame, upgrade, makeMap, launch, setGem, makeGem, claimQuest, questState, GEMS, calc, makeItem, itemName, sellValue, shopNow, shopBuy, shopReroll, forgeItem, useOrb, reqs, typeOf, ORBS, AFFIX, HOOK, setG: g => G = g, RUNS, mlvl, rowsFor }; }
+if (typeof module !== 'undefined') { Object.assign(globalThis, { DODGE, WARD, dodgeOf, GROUP_MAX, RES_TIER, resIn, DROPW, RN1, RN2, LOOKS, GROUPS, typeOf, MAPFIX, CLASSES, AFFIX, KITS, SLOTS, TYPES, kitOf, mainGem, GEMS }); module.exports = { scaleHero, guestLevel, hitRange, weaponStats, isLocal, reweigh, equip, whyNot, groupStats, groupScale, World, makeHero, makeParty, goHome, tickParty, catchUp, equipBest, runOf, newGame, upgrade, makeMap, launch, setGem, makeGem, gemData, gemNeed, gemXp, claimQuest, questState, GEMS, calc, makeItem, itemName, sellValue, shopNow, shopBuy, shopReroll, forgeItem, useOrb, reqs, typeOf, ORBS, AFFIX, HOOK, setG: g => G = g, RUNS, mlvl, rowsFor }; }
