@@ -172,18 +172,25 @@ const tableOf = it => it.slot === 'map' ? MAPFIX : AFFIX, fixOf = (it, k) => tab
 const mapBonus = m => { let q = 0; for (const a of m.aff) { const F = MAPFIX[a.k]; q += F.W * (5 + 15 * (F.T - a.t) / (F.T - 1)); } return { quant: Math.round(q * (1 + (m.q || 0) / 40)), find: Math.round(q * .7 * (1 + (m.q || 0) / 40)) }; }; // extra loot for the danger
 const GEARQ = .7; // how much gear drops, against the original amount. Maps, gems, orbs and materials are not touched by it
 const ORBS = {
-  kindle: { n: 'Kindling orb', d: 'Turns a common item magic', rk: 0, w: 39.5, ok: i => i.r === 0 },
-  shift:  { n: 'Shifting orb', d: 'Rerolls the affixes on a magic item', rk: 0, w: 22.5, ok: i => i.r === 1 },
+  kindle: { n: 'Kindling orb', d: 'Turns a common item magic', rk: 0, w: 37.5, ok: i => i.r === 0 },
+  shift:  { n: 'Shifting orb', d: 'Rerolls the affixes on a magic item', rk: 0, w: 21, ok: i => i.r === 1 },
   graft:  { n: 'Grafting orb', d: 'Adds a second affix to a magic item with one', rk: 1, w: 10.5, ok: i => i.r === 1 && i.aff.length < 2 },
   heave:  { n: 'Upheaval orb', d: 'Turns a common item rare', rk: 2, w: 5, ok: i => i.r === 0 },
   crown:  { n: 'Crowning orb', d: 'Turns a magic item rare, keeping its affixes and adding one', rk: 3, w: 2, ok: i => i.r === 1 },
   tumult: { n: 'Tumult orb', d: 'Rerolls every affix on a rare item', rk: 2, w: 2.2, ok: i => i.r === 2 },
   zenith: { n: 'Zenith orb', d: 'Adds one affix to a rare item or map with room', rk: 3, w: 1, ok: i => i.r === 2 && i.aff.length < maxAff(i) },
   sever:  { n: 'Severing orb', d: 'Removes one random affix', rk: 1, w: 4.3, ok: i => i.r > 0 && i.aff.length > 0 },
-  hollow: { n: 'Hollowing orb', d: 'Strips an item back to common', rk: 0, w: 13, ok: i => i.r > 0 },
+  hollow: { n: 'Hollowing orb', d: 'Strips an item back to common', rk: 0, w: 11.5, ok: i => i.r > 0 },
+  whet:   { n: 'Whetstone', d: 'Adds 5% quality to a weapon, up to 20%', rk: 2, w: 2, ok: i => i.slot === 'weapon' && i.q < 20 },
+  scrap:  { n: 'Armour scrap', d: 'Adds 5% quality to armour or an off-hand item, up to 20%', rk: 2, w: 3, ok: i => (!!ARMOURT[i.slot] || i.slot === 'offhand') && i.q < 20 },
 };
 const ORBRANK = ['Common', 'Uncommon', 'Rare', 'Very rare'];
 const MATS = { iron: 'Iron shards', hide: 'Beast hide', dust: 'Arcane dust' };
+// Materials make blank bases and nothing else. Each base takes one material, so every one forged is another one not forged. Finds stay level while the price climbs
+const MATQ = { iron: .2, hide: .12, dust: .22 }; // the chance that a pile holds one, for a lone hero
+const FORGE = { iron: ['sword', 'axe', 'mace', 'hammer', 'dagger', 'rapier', 'spear', 'greatsword', 'greataxe', 'shield:s', 'helm:s', 'chest:s', 'gloves:s', 'boots:s'], hide: ['bow', 'quiver', 'shield:d', 'helm:d', 'chest:d', 'gloves:d', 'boots:d'], dust: ['wand', 'staff', 'sceptre', 'tome', 'ring', 'amulet', 'shield:i', 'helm:i', 'chest:i', 'gloves:i', 'boots:i'] };
+const forgeCost = () => 5 + Math.round(topFree() * .4);
+function forgeItem(k, n) { const c = forgeCost(); if (!FORGE[k].includes(n) || (G.mats[k] || 0) < c) return null; G.mats[k] -= c; const [t, at] = n.split(':'); return makeItem(mlvl(topFree()), 0, t, at); }
 const BIOMES = [
   { n: 'Greenreach', el: 'phys', boss: 'Mama Bear', lean: ['helm','chest','gloves','boots'], ln: "armour" },
   { n: 'Saltmarsh shore', el: 'lightning', boss: 'Mother of Brine', lean: ['ring','amulet','quiver','bow','spear'], ln: "jewellery and ranged gear" },
@@ -275,11 +282,22 @@ function useOrb(it, k) { if (it.slot === 'gem') return false;
   if (k === 'heave') { it.r = 2; fillAffixes(it); }
   if (k === 'sever') it.aff.splice(ri(0, it.aff.length - 1), 1);
   if (k === 'crown') { it.r = 2; it.rn = pick(RN1) + pick(RN2[it.slot]); rollAffix(it); }
+  if (k === 'whet' || k === 'scrap') it.q = Math.min(20, it.q + 5);
   if (k === 'hollow') { it.r = 0; it.aff = []; it.rn = ''; }
   return true;
 }
-const matOf = it => it.slot === 'map' ? 'dust' : it.slot === 'weapon' || (it.at || '').includes('s') ? 'iron' : it.slot === 'ring' || it.slot === 'amulet' || it.ot === 'tome' || it.at === 'i' ? 'dust' : 'hide';
-function sellValue(it) { if (it.slot === 'gem') return 40; if (it.slot === 'map') return Math.ceil((4 + it.tier * 2) * [1, 2, 4][it.r]); return Math.ceil((2 + it.lvl * .7) * [1, 3, 9][it.r] * (1 + it.aff.reduce((a, f) => a + (8 - f.t) * .05, 0)) * (1 + it.q / 40)); }
+const SELLQ = .4, worth = it => it.slot === 'map' ? (4 + it.tier * 2) * [1, 2, 4][it.r] : (2 + it.lvl * .7) * [1, 3, 9][it.r] * (1 + it.aff.reduce((a, f) => a + (8 - f.t) * .05, 0)) * (1 + it.q / 40);
+/* ---- the shop in camp: eight things at the highest tier cleared, each sold once. New stock every six hours, or at once for gold ---- */
+const SHOP_MS = 6 * 3600e3, REROLL = 10000, ORBP = { kindle: 60, shift: 90, hollow: 90, graft: 400, sever: 700, scrap: 1800, heave: 2000, whet: 2500, tumult: 3000, crown: 4000, zenith: 8000 };
+function shopStock() { const t = topFree(), nice = n => Math.max(5, Math.round(n / 5) * 5), L = []; for (let i = 0; i < 5; i++) { const item = makeItem(mlvl(t), weighted([[0, 25], [1, 50], [2, 25]])); L.push({ kind: 'item', item, qty: 1, price: nice(worth(item) * 10) }); }
+  for (let i = 0; i < 3; i++) if (R() < .5) { const item = makeMap(t, weighted([[0, 45], [1, 40], [2, 15]])); L.push({ kind: 'item', item, qty: 1, price: nice(worth(item) * 10) }); } else { const key = weighted(Object.keys(ORBS).map(k => [k, Math.sqrt(ORBS[k].w)])), qty = ORBS[key].rk ? 1 : ri(3, 5); L.push({ kind: 'orb', key, qty, price: nice(ORBP[key] * qty * (.3 + t * .0175)) }); }
+  return L; }
+function shopNow(now = Date.now()) { const s = G.shop; if (!s || !Array.isArray(s.list) || now - s.at >= SHOP_MS || s.at > now + 6e4) G.shop = { at: now, list: shopStock() }; return G.shop; }
+function shopBuy(i) { const s = shopNow(), o = s.list[i]; if (!o || G.gold < o.price) return null; // bought goods never go to the New loot tab if another has room: that one sells its poorest item when it fills up
+  if (o.item) { const room = t => G.stash.filter(q => (q.tab || 0) === t).length < STASH, tab = o.item.slot === 'map' ? (room('maps') ? 'maps' : undefined) : [...G.tabs.keys()].slice(1).concat(0).find(room); if (tab === undefined) return { full: 1 }; o.item.tab = tab; G.stash.push(o.item); } else addTo(G.orbs, { [o.key]: o.qty });
+  G.gold -= o.price; s.list.splice(i, 1); return o; }
+function shopReroll() { if (G.gold < REROLL) return false; G.gold -= REROLL; shopNow().list = shopStock(); return true; } // the six hours keep running
+function sellValue(it) { if (it.slot === 'gem') return 40; return Math.ceil(worth(it) * SELLQ); }
 
 /* ---------- heroes ---------- */
 const NAMES = ['Brannoc', 'Isolde', 'Tamsin', 'Corvane', 'Merrit', 'Oswin', 'Hesper', 'Dagny', 'Ruark', 'Ysolt', 'Fenn', 'Maelis', 'Torvald', 'Wren', 'Sable', 'Iden'];
@@ -592,8 +610,8 @@ class World {
   dropGem(o) { const it = makeGem(pick(Object.keys(GEMS))); this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: itemName(it) + ' gem', r: 'gem' }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
   dropMap(o) { const f = this.luck('find') / 100, t = rollMapTier(this.tier), it = makeMap(t, weighted([[0, 60], [1, 30 * (1 + f + t / 40)], [2, 7 * (1 + f + t / 20)]])); this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: 'Tier ' + t + ' map', r: 'map' }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
   dropOrb(o) { const k = weighted(Object.keys(ORBS).map(k => [k, ORBS[k].w])); addTo(this.bag.orbs, { [k]: 1 }); addTo(G.orbs, { [k]: 1 }); this.ev('drop', { x: o.x, z: o.z, n: ORBS[k].n, r: 'orb' }); HOOK.loot(this, null); }
-  dropMat(o, k) { const n = Math.round((ri(1, 2) + Math.floor(this.tier / 5)) * this.sLoot); addTo(this.bag.mats, { [k]: n }); addTo(G.mats, { [k]: n }); this.ev('drop', { x: o.x, z: o.z, n: n + ' ' + MATS[k].toLowerCase(), r: 'mat' }); HOOK.loot(this, null); }
-  dropGold(o, q) { const n = Math.ceil(rnd(1, 3) * q * this.sLoot * (1 + this.lvl * .22) * (1 + this.best('goldf') / 100)); this.bag.gold += n; G.gold += n; this.ev('drop', { x: o.x, z: o.z, n: n + ' gold', r: 'gold' }); HOOK.loot(this, null); }
+  dropMat(o, k) { const n = Math.floor(MATQ[k] * this.sLoot + R()); if (!n) return; addTo(this.bag.mats, { [k]: n }); addTo(G.mats, { [k]: n }); this.ev('drop', { x: o.x, z: o.z, n: n + ' ' + MATS[k].toLowerCase(), r: 'mat' }); HOOK.loot(this, null); }
+  dropGold(o, q) { const n = Math.ceil(rnd(1, 3) * q * this.sLoot * (1 + this.lvl * .02) * (1 + this.best('goldf') / 100)); this.bag.gold += n; G.gold += n; this.ev('drop', { x: o.x, z: o.z, n: n + ' gold', r: 'gold' }); HOOK.loot(this, null); }
   hurt(h, d, el, from) {
     const S = h.S; if (h.down || h.roll > 0 || h.leap) return; if (from && S.thorns) { const t = S.thorns * rnd(1 - SPREAD.chaos, 1 + SPREAD.chaos); from.life -= t; if (from.life <= 0) this.kill(from, h); } if (R() * 100 < S.evade) return this.ev('miss', { x: h.x, z: h.z, n: 'dodged' }); if (R() * 100 < S.block) return this.ev('miss', { x: h.x, z: h.z, n: 'blocked' });
     d *= rnd(.85, 1.15) * (1 - S.less / 100) * S.taken * (h.guard > 0 ? .6 : 1) * (R() * 100 < this.mod.mcrit ? 2 : 1); const M = this.mod, cut = (v, e) => v * (e === 'phys' ? (1 - S.arm / (S.arm + 60 + this.lvl * 9)) * (1 - S.evade / 100 * DODGE.glance) : 1 - (S[e] - (e === 'chaos' ? 0 : M.mpen)) / 100); h.wardT = WARD.wait; let ch = cut(d * M.mchaos / 100, 'chaos'); // chaos goes straight through ward
@@ -654,7 +672,7 @@ const nextMap = () => G.stash.filter(i => i.slot === 'map' && i.tier <= topFree(
 function takeMap(it) { const i = G.stash.indexOf(it); if (i >= 0) G.stash.splice(i, 1); return it; }
 function newGame() {
   const h = makeHero('', pick(NAMES), pick(LOOKS));
-  return { v: 5, wv: 2, treeV: 2, gold: 60, orbs: { kindle: 2, shift: 2 }, mats: { iron: 4, hide: 4, dust: 2 }, stash: [makeItem(1, 0, 'chest'), makeItem(1, 0, 'ring')].map(i => (i.tab = 0, i)), heroes: [h], parties: [], best: 0, filter: 0, speed: 1, saved: 0, tabs: ['New loot', 'Keep', 'To craft', 'Group gear'] };
+  return { v: 5, wv: 2, treeV: 2, gold: 60, orbs: { kindle: 2, shift: 2 }, mats: { iron: 6, hide: 6, dust: 6 }, stash: [makeItem(1, 0, 'chest'), makeItem(1, 0, 'ring')].map(i => (i.tab = 0, i)), heroes: [h], parties: [], best: 0, filter: 0, speed: 1, saved: 0, tabs: ['New loot', 'Keep', 'To craft', 'Group gear'] };
 }
 function migrate(g) { // games saved before the five starting classes and the camp
   if (!g || g.v !== 2) return g; const M = { reaver: 'shambles', warden: 'bastion', chanter: 'choir', pyro: 'kiln', storm: 'squall', ranger: 'chase' };
@@ -715,7 +733,7 @@ function catchUp(sec) {
   for (const p of [...G.parties]) { if (p.next === 'rest' && runOf(p).phase !== 'map') continue; const real = Math.min(sec, 240); p.tally = { items: 0, gold: 0, xp: 0, maps: 0, kills: 0, orbs: {}, mats: {} };
     for (let t = 0; t < real; t += 1 / 15) { tickParty(p, 1 / 15); const w = runOf(p).world; if (w) w.events.length = 0; }
     const T = p.tally, k = p.next === 'rest' ? 0 : (sec - real) / real; delete p.tally; const mul = o => { const q = {}; for (const e in o) q[e] = Math.round(o[e] * k); return q; };
-    if (k > 0) { const n = Math.round(T.items * k); for (let i = 0; i < Math.min(n, 30); i++) stashAdd(makeItem(mlvl(p.tier), rollRarity(0, .4))); G.gold += Math.max(0, n - 30) * Math.ceil(2 + mlvl(p.tier)); addTo(G.orbs, mul(T.orbs)); addTo(G.mats, mul(T.mats)); G.gold += Math.round(T.gold * k); p.clears += Math.round(T.maps * k); for (const h of heroesOf(p)) { if (h.guest) continue; giveXp(h, T.xp * k * .7); h.clears += Math.round(T.maps * k); h.kills += Math.round(T.kills * k); } }
+    if (k > 0) { const n = Math.round(T.items * k); for (let i = 0; i < Math.min(n, 30); i++) stashAdd(makeItem(mlvl(p.tier), rollRarity(0, .4))); G.gold += Math.max(0, n - 30) * Math.ceil((2 + mlvl(p.tier)) * SELLQ); addTo(G.orbs, mul(T.orbs)); addTo(G.mats, mul(T.mats)); G.gold += Math.round(T.gold * k); p.clears += Math.round(T.maps * k); for (const h of heroesOf(p)) { if (h.guest) continue; giveXp(h, T.xp * k * .7); h.clears += Math.round(T.maps * k); h.kills += Math.round(T.kills * k); } }
     sum.items += Math.round(T.items * (1 + k)); sum.gold += Math.round(T.gold * (1 + k)); sum.maps += Math.round(T.maps * (1 + k)); for (const o in T.orbs) sum.orbs += Math.round(T.orbs[o] * (1 + k)); }
   return sum;
 }
@@ -724,4 +742,4 @@ function equip(h, it, want) { const key = want && !whyNot(h, it, want) ? want : 
 function refresh(h) { const p = partyOf(h), r = p && RUNS.get(p.id); if (r && r.world && r.phase === 'map') { const S = groupStats(r.world.hs.map(e => e.hero)); r.world.hs.forEach((e, i) => { const f = e.life / e.S.life; e.S = S[i]; if (!e.down) e.life = Math.max(1, f * S[i].life); r.world.curse(e); }); } }
 const gain = (h, it) => { const [k, g] = bestKey(h, it); return k ? g : -1; };
 function equipBest(h) { let n = 0; for (let pass = 0; pass < 2; pass++) for (const sl of ['weapon', 'offhand', 'helm', 'chest', 'gloves', 'boots', 'ring', 'ring', 'amulet']) { let b = null, g = .002; for (const it of G.stash) if (it.slot === sl) { if (sl === 'weapon' && h.gear.weapon && (KITS[it.wt].ai !== kitOf(h).ai || KITS[it.wt].cast !== kitOf(h).cast || (it.wt === 'bow') !== (h.gear.weapon.wt === 'bow'))) continue; const q = gain(h, it); if (q > g) { g = q; b = it; } } if (b) { equip(h, b); n++; } } return n; } // keeps the hero's fighting style
-if (typeof module !== 'undefined') { Object.assign(globalThis, { DODGE, WARD, dodgeOf, GROUP_MAX, RES_TIER, resIn, DROPW, RN1, RN2, LOOKS, GROUPS, typeOf, MAPFIX, CLASSES, AFFIX, KITS, SLOTS, TYPES, kitOf, mainGem, GEMS }); module.exports = { scaleHero, guestLevel, hitRange, weaponStats, isLocal, reweigh, equip, whyNot, groupStats, groupScale, World, makeHero, makeParty, goHome, tickParty, catchUp, equipBest, runOf, newGame, upgrade, makeMap, launch, setGem, makeGem, claimQuest, questState, GEMS, calc, makeItem, itemName, sellValue, useOrb, reqs, typeOf, ORBS, AFFIX, HOOK, setG: g => G = g, RUNS, mlvl, rowsFor }; }
+if (typeof module !== 'undefined') { Object.assign(globalThis, { DODGE, WARD, dodgeOf, GROUP_MAX, RES_TIER, resIn, DROPW, RN1, RN2, LOOKS, GROUPS, typeOf, MAPFIX, CLASSES, AFFIX, KITS, SLOTS, TYPES, kitOf, mainGem, GEMS }); module.exports = { scaleHero, guestLevel, hitRange, weaponStats, isLocal, reweigh, equip, whyNot, groupStats, groupScale, World, makeHero, makeParty, goHome, tickParty, catchUp, equipBest, runOf, newGame, upgrade, makeMap, launch, setGem, makeGem, claimQuest, questState, GEMS, calc, makeItem, itemName, sellValue, shopNow, shopBuy, shopReroll, forgeItem, useOrb, reqs, typeOf, ORBS, AFFIX, HOOK, setG: g => G = g, RUNS, mlvl, rowsFor }; }
