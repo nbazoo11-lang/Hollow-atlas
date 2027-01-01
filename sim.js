@@ -170,6 +170,7 @@ const MAPFIX = {}; for (const k in MAFF) { const [kd, n, t, T, top, lo, hi, W] =
 const maxAff = it => it.slot === 'map' && it.r === 2 ? 8 : RARITY[it.r].max; // rare maps hold up to eight: four prefixes and four suffixes
 const tableOf = it => it.slot === 'map' ? MAPFIX : AFFIX, fixOf = (it, k) => tableOf(it)[k];
 const mapBonus = m => { let q = 0; for (const a of m.aff) { const F = MAPFIX[a.k]; q += F.W * (5 + 15 * (F.T - a.t) / (F.T - 1)); } return { quant: Math.round(q * (1 + (m.q || 0) / 40)), find: Math.round(q * .7 * (1 + (m.q || 0) / 40)) }; }; // extra loot for the danger
+const GEARQ = .7; // how much gear drops, against the original amount. Maps, gems, orbs and materials are not touched by it
 const ORBS = {
   kindle: { n: 'Kindling orb', d: 'Turns a common item magic', rk: 0, w: 39.5, ok: i => i.r === 0 },
   shift:  { n: 'Shifting orb', d: 'Rerolls the affixes on a magic item', rk: 0, w: 22.5, ok: i => i.r === 1 },
@@ -488,7 +489,7 @@ class World {
     const end = this.rooms[this.rooms.length - 1];
     if (!this.portal) { this.portal = { x: end.x, z: end.z, t: 0 }; this.ev('portal', this.portal); }
     if (h === this.alive()[0]) this.portal.t += dt;
-    if (dist(h, end) > 1.1) this.heroTo(h, end, sp); else if (this.portal.t > 2 && !this.done) { this.done = true; this.times(.5, () => this.dropItem(h, .8)); if (R() < .4) this.dropOrb(h); }
+    if (dist(h, end) > 1.1) this.heroTo(h, end, sp); else if (this.portal.t > 2 && !this.done) { this.done = true; this.times(.5 * GEARQ, () => this.dropItem(h, .8)); if (R() < .4) this.dropOrb(h); }
   }
   near(p, r) { let n = 0; for (const m of this.mons) if (dist(p, m) < r + m.r) n++; return n; }
   attack(h, t, prop) {
@@ -573,8 +574,8 @@ class World {
     if (p.hp <= 0) return; p.hp--; p.hitT = .15; this.quiet = 0; if (p.hp > 0) return this.ev('chip', { x: p.x, z: p.z, kind: p.kind });
     this.props.splice(this.props.indexOf(p), 1); this.ev('smash', { x: p.x, z: p.z, kind: p.kind, fx: from.x, fz: from.z });
     if (p.kind === 'volatile') { const b = from.by || (from.S ? from : this.alive()[0] || this.hs[0]); this.blast(b, p.x, p.z, 3.4, 2 * b.S.burnK, 'fire', 1); return; }
-    if (p.kind === 'chest') { this.times(.7, () => this.dropItem(p, .8)); if (R() < .3) this.dropOrb(p); this.dropGold(p, 5); return; }
-    if (R() < .004) this.dropItem(p, 0); if (R() < .006) this.dropOrb(p); if (R() < .3) this.dropGold(p, 1);
+    if (p.kind === 'chest') { this.times(.7 * GEARQ, () => this.dropItem(p, .8)); if (R() < .3) this.dropOrb(p); this.dropGold(p, 5); return; }
+    if (R() < .004 * GEARQ) this.dropItem(p, 0); if (R() < .006) this.dropOrb(p); if (R() < .3) this.dropGold(p, 1);
     if (R() < .35) this.dropMat(p, { barrel: 'hide', crate: 'iron', urn: 'dust', tree: 'hide', house: 'iron', wtower: 'iron', tower: 'iron', crystal: 'dust' }[p.kind]);
   }
   luck(k) { const v = this.best(k) + this.bonus[k]; return k === 'find' ? ((1 + v / 100) * this.sFind - 1) * 100 : v; }
@@ -583,8 +584,8 @@ class World {
   kill(m, by) {
     if (!this.mons.includes(m)) return; this.mons.splice(this.mons.indexOf(m), 1); this.kills++; this.stuckN = 0; if (by && !by.down) by.life = Math.min(by.S.life, by.life + by.S.lok); this.ev('kill', { m }); if (m.mum) { const b = this.mons.find(o => o.id === m.mum); if (b) { b.fury = (b.fury || 0) + 1; this.ev('fury', { x: b.x, z: b.z, n: b.fury }); } } const q = [1, 2.2, 5][m.rar], boss = m.kind === 'boss';
     this.xp += (1 + this.best('xpg') / 100) * KINDS[m.kind].xp * (4 + this.lvl * 2.2) * (boss ? 1 : [1, 1.5, 2.5][m.rar]);
-    if (m.mama) this.crater(m.x, m.z, 4.2); if (boss) { this.boss = this.mons.find(o => o.kind === 'boss') || null; this.times(.9, () => this.dropItem(m, 1.4)); this.times(.5, () => this.dropMap(m)); this.times(.14, () => this.dropGem(m)); for (let k = Math.floor(.7 * this.sLoot + R()); k > 0; k--) this.dropOrb(m); this.dropGold(m, 14); return; }
-    this.times(.013 * q, () => this.dropItem(m, m.rar * .6)); this.times(.007 * q, () => this.dropMap(m)); this.times(.0016 * q, () => this.dropGem(m)); for (let k = Math.floor(.011 * q * this.sLoot + R()); k > 0; k--) this.dropOrb(m); if (R() < .3) this.dropGold(m, q); if (R() < .14) this.dropMat(m, pick(['hide', 'hide', 'dust', 'iron']));
+    if (m.mama) this.crater(m.x, m.z, 4.2); if (boss) { this.boss = this.mons.find(o => o.kind === 'boss') || null; this.times(.9 * GEARQ, () => this.dropItem(m, 1.4)); this.times(.5, () => this.dropMap(m)); this.times(.14, () => this.dropGem(m)); for (let k = Math.floor(.7 * this.sLoot + R()); k > 0; k--) this.dropOrb(m); this.dropGold(m, 14); return; }
+    this.times(.013 * q * GEARQ, () => this.dropItem(m, m.rar * .6)); this.times(.007 * q, () => this.dropMap(m)); this.times(.0016 * q, () => this.dropGem(m)); for (let k = Math.floor(.011 * q * this.sLoot + R()); k > 0; k--) this.dropOrb(m); if (R() < .3) this.dropGold(m, q); if (R() < .14) this.dropMat(m, pick(['hide', 'hide', 'dust', 'iron']));
   }
   // Loot is yours the moment it is picked up. The bag only remembers it for the end-of-map summary.
   dropItem(o, bonus) { const it = makeItem(this.lvl + (o.kind === 'boss' ? 2 : 0), rollRarity(this.luck('find'), bonus), R() < .35 ? pick(this.biome.lean) : undefined); this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: itemName(it), r: it.r }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
