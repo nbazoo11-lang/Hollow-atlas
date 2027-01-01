@@ -194,7 +194,7 @@ const MAX_TIER = 100, STASH = 60, MAX_HEROES = 6, RECRUIT = [250, 1200, 5000, 20
 const mlvl = tier => Math.round(1 + (tier - 1) * .9); // item level: tier 96 and up can drop every tier 1 affix
 const biomeOf = tier => BIOMES[(tier - 1) % BIOMES.length];
 const xpNeed = l => Math.floor(60 * Math.pow(l, 1.75));
-const MAMA = { cubs: 3, fury: .3 }; // how many cubs she calls, and how much faster she attacks for each one lost
+const MAMA = { cubs: 3, fury: .3, everywhere: 1 }; // how many cubs she calls, how much faster she attacks for each one lost, and whether she guards every area for now. Set everywhere to 0 to leave her in Greenreach only
 const KINDS = {
   swarm:  { life: .5, dmg: .55, spd: 5, r: .4, range: 1.2, aps: 1.2, xp: .6 },
   grunt:  { life: 1, dmg: 1, spd: 3.6, r: .55, range: 1.6, aps: .8, xp: 1 },
@@ -427,7 +427,7 @@ class World {
     if (!this.open(x, z)) { x = this.rooms[room].x + rnd(-1, 1); z = this.rooms[room].z + rnd(-1, 1); }
     const k = KINDS[kind], L = this.lvl, bs = kind === 'boss' ? 1 + this.mod.mboss / 100 : 1, life = this.sLife * bs * (1 + this.mod.mlife / 100) * 11 * Math.pow(1 + L * .17, 2) * Math.pow(1.04, this.tier) * (1 + Math.max(0, this.tier - 50) * .006) * k.life * [1, 1.8, 3][kind === 'boss' ? 0 : rar];
     const m = { id: uid(), kind, x, z, rar, room, life, max: life, dmg: this.sDmg * bs * (1 + this.mod.mdmg / 100) * 6.2 * Math.pow(1 + L * .16, 1.55) * Math.pow(1.0105, this.tier) * (1 + Math.max(0, this.tier - 50) * .005) * k.dmg * (rar && kind !== 'boss' ? 1.2 : 1), el: kind === 'caster' || kind === 'boss' ? this.biome.el : 'phys', spd: k.spd * (1 + this.mod.mspd / 100), r: k.r * (rar && kind !== 'boss' ? 1.12 : 1), cd: rnd(0, 1), slam: 3, slow: 0, aggro: false, face: rnd(0, 6), hitT: 0, atkT: 0, ph: rnd(0, 6), moving: false };
-    if (kind === 'boss' && this.biome === BIOMES[0]) m.mama = 1; this.mons.push(m); return m;
+    if (kind === 'boss' && (MAMA.everywhere || this.biome === BIOMES[0])) m.mama = 1; this.mons.push(m); return m;
   }
   // Mama Bear: roars when she first sees the group, and again at half life, when three cubs come running. Every one of those cubs that dies makes her attack faster.
   roar(m, t) { m.roarT = m.roarD = t; m.atkT = 0; m.cd = Math.max(m.cd, .3); this.ev('roar', { x: m.x, z: m.z, call: m.called ? 1 : 0 }); }
