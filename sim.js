@@ -364,7 +364,7 @@ function hitRange(q, k = 1) { let lo = 0, hi = 0; for (const e in q.parts) { lo 
 class World {
   constructor(party, map) {
     const tier = map.tier, biome = BIOMES[map.area], mod = {}; for (const k in MAPFIX) mod[k] = 0; for (const a of map.aff) mod[a.k] += a.v; const bonus = mapBonus(map);
-    const heroes = party.members.map(id => G.heroes.find(h => h.id === id)).filter(Boolean), n = heroes.length;
+    const heroes = party.members.map(heroOf).filter(Boolean), n = heroes.length;
     Object.assign(this, { party, map, mod, bonus, size: n, tier, lvl: mlvl(tier), biome, t: 0, events: [], mons: [], props: [], projs: [], zones: [], bag: emptyBag(), done: false, dead: false, xp: 0, kills: 0, id: uid(), low: 1, quiet: 0, fields: new Map(), fT: 0 });
     const gs = groupScale(n); this.sLife = gs.life; this.sDmg = gs.dmg; this.sLoot = gs.loot; this.sFind = gs.find;
     this.layout(); this.populate(); const S = groupStats(heroes), r = this.rooms[0];
@@ -643,13 +643,15 @@ function reweigh(g) { // saves from before weapons had their own speed and criti
     for (const a of it.aff) { const fix = f => { const rw = rowsFor(a.k, ty), r = rw && (rw.find(r => r.t === a.t) || rw[0]); a.v = r ? clamp(Math.round(a.v * f), r.lo, r.hi) : Math.max(1, Math.round(a.v * f)); }; if (a.k === 'crit') fix(isLocal('crit', ty) ? 7.7 : 4.6); else if (K && a.k === 'aspd') fix(1.15); else if (K && a.k in old) fix(K.dps * K.sec * .5 / (K.th ? 1.4 : 1)); else if (K && a.k === 'iphys') fix(K.th ? .9 : 1.25); } }
   return g; }
 const addTo = (o, p) => { for (const k in p) o[k] = (o[k] || 0) + p[k]; };
+// Borrowed heroes (online only) stand in G.guests with a negative id. They fight like anyone else and count for the group size, but earn nothing here: their owner gets a reward from the server
+const heroOf = id => G.heroes.find(h => h.id === id) || (G.guests || []).find(h => h.id === id);
 const partyOf = h => G.parties.find(p => p.members.includes(h.id));
-const heroesOf = p => p.members.map(id => G.heroes.find(h => h.id === id)).filter(Boolean);
-function leaveParty(h) { const p = partyOf(h); if (!p) return; p.members = p.members.filter(i => i !== h.id); restart(p); if (!p.members.length) { G.parties.splice(G.parties.indexOf(p), 1); RUNS.delete(p.id); } }
+const heroesOf = p => p.members.map(heroOf).filter(Boolean);
+function leaveParty(h) { const p = partyOf(h); if (!p) return; p.members = p.members.filter(i => i !== h.id); restart(p); if (!p.members.some(id => id > 0)) { G.parties.splice(G.parties.indexOf(p), 1); RUNS.delete(p.id); } }
 const inCamp = h => !partyOf(h);
 function goHome(h) { leaveParty(h); }
 function launch(ids, o) { // the map device: who goes, which map, and what to do afterwards
-  for (const id of ids) leaveParty(G.heroes.find(h => h.id === id)); const p = makeParty(ids.slice(0, GROUP_MAX)); p.next = o.next || 'gray'; p.orders = o.orders || 'full'; p.free = { tier: clamp(o.tier || 1, 1, topFree()), area: o.area || 0 }; if (o.map) p.map = takeMap(o.map); G.parties.push(p); runOf(p).t = 3; return p; }
+  for (const id of ids) leaveParty(heroOf(id)); const p = makeParty(ids.slice(0, GROUP_MAX)); p.next = o.next || 'gray'; p.orders = o.orders || 'full'; p.free = { tier: clamp(o.tier || 1, 1, topFree()), area: o.area || 0 }; if (o.map) p.map = takeMap(o.map); G.parties.push(p); runOf(p).t = 3; return p; }
 function restart(p) { const r = RUNS.get(p.id); if (r) { if (r.phase === 'map') p.map = null; r.phase = 'camp'; r.t = 4; r.world = null; r.fresh = 1; } } // walking out of a map gives it up
 function stashAdd(it) { if (it.slot === 'gem') { if (G.stash.filter(i => i.slot === 'gem').length >= STASH) { G.gold += sellValue(it); return false; } G.stash.push(it); return true; } // new loot lands in the first tab; when that is full the poorest item there is sold to make room
   if (it.slot === 'map') { it.tab = 'maps'; const L = G.stash.filter(i => i.slot === 'map'); if (L.length >= STASH) { const w = L.reduce((a, b) => b.tier < a.tier ? b : a); if (w.tier > it.tier) { G.gold += sellValue(it); return false; } G.gold += sellValue(w); G.stash.splice(G.stash.indexOf(w), 1); } G.stash.push(it); return true; }
@@ -660,7 +662,7 @@ function stashAdd(it) { if (it.slot === 'gem') { if (G.stash.filter(i => i.slot 
 function giveXp(h, x) { if (h.lvl >= 100) return; h.xp += x; let up = 0; while (h.xp >= xpNeed(h.lvl)) { h.xp -= xpNeed(h.lvl); h.lvl++; up++; } if (up) { if (h.auto) autoSpend(h, h.auto); HOOK.level(h); } }
 function finishRun(p, w) {
   const b = w.bag, lost = w.dead, items = b.items, scrapped = items.filter(i => i.scrapped).length, each = w.xp * (lost ? .5 : 1) * (.45 + .55 / w.size);
-  for (const e of w.hs) { giveXp(e.hero, each); e.hero.kills += w.kills; lost ? e.hero.deaths++ : e.hero.clears++; }
+  for (const e of w.hs) { if (e.hero.guest) continue; if (!lost) e.hero.top = Math.max(e.hero.top || 0, w.tier); giveXp(e.hero, each); e.hero.kills += w.kills; lost ? e.hero.deaths++ : e.hero.clears++; }
   const T = p.tally; if (T) { T.items += items.length; T.gold += b.gold; T.xp += each; T.maps += lost ? 0 : 1; T.kills += w.kills; addTo(T.orbs, b.orbs); addTo(T.mats, b.mats); }
   const rep = { party: p, names: w.hs.map(e => e.hero.name), tier: w.tier, lost, items, kept: items.length - scrapped, scrapped, orbs: b.orbs, mats: b.mats, gold: b.gold, t: w.t, kills: w.kills, unlocked: 0 };
   rep.map = w.map; p.map = null; if (!lost) { p.clears++; if (w.tier > G.best) { const top = p.free.tier >= topFree(); G.best = w.tier; rep.unlocked = w.tier; if (top) p.free.tier = G.best; } }
@@ -679,7 +681,7 @@ function catchUp(sec) {
   for (const p of [...G.parties]) { if (p.next === 'rest' && runOf(p).phase !== 'map') continue; const real = Math.min(sec, 240); p.tally = { items: 0, gold: 0, xp: 0, maps: 0, kills: 0, orbs: {}, mats: {} };
     for (let t = 0; t < real; t += 1 / 15) { tickParty(p, 1 / 15); const w = runOf(p).world; if (w) w.events.length = 0; }
     const T = p.tally, k = p.next === 'rest' ? 0 : (sec - real) / real; delete p.tally; const mul = o => { const q = {}; for (const e in o) q[e] = Math.round(o[e] * k); return q; };
-    if (k > 0) { const n = Math.round(T.items * k); for (let i = 0; i < Math.min(n, 30); i++) stashAdd(makeItem(mlvl(p.tier), rollRarity(0, .4))); G.gold += Math.max(0, n - 30) * Math.ceil(2 + mlvl(p.tier)); addTo(G.orbs, mul(T.orbs)); addTo(G.mats, mul(T.mats)); G.gold += Math.round(T.gold * k); p.clears += Math.round(T.maps * k); for (const h of heroesOf(p)) { giveXp(h, T.xp * k * .7); h.clears += Math.round(T.maps * k); h.kills += Math.round(T.kills * k); } }
+    if (k > 0) { const n = Math.round(T.items * k); for (let i = 0; i < Math.min(n, 30); i++) stashAdd(makeItem(mlvl(p.tier), rollRarity(0, .4))); G.gold += Math.max(0, n - 30) * Math.ceil(2 + mlvl(p.tier)); addTo(G.orbs, mul(T.orbs)); addTo(G.mats, mul(T.mats)); G.gold += Math.round(T.gold * k); p.clears += Math.round(T.maps * k); for (const h of heroesOf(p)) { if (h.guest) continue; giveXp(h, T.xp * k * .7); h.clears += Math.round(T.maps * k); h.kills += Math.round(T.kills * k); } }
     sum.items += Math.round(T.items * (1 + k)); sum.gold += Math.round(T.gold * (1 + k)); sum.maps += Math.round(T.maps * (1 + k)); for (const o in T.orbs) sum.orbs += Math.round(T.orbs[o] * (1 + k)); }
   return sum;
 }
@@ -688,4 +690,4 @@ function equip(h, it, want) { const key = want && !whyNot(h, it, want) ? want : 
 function refresh(h) { const p = partyOf(h), r = p && RUNS.get(p.id); if (r && r.world && r.phase === 'map') { const S = groupStats(r.world.hs.map(e => e.hero)); r.world.hs.forEach((e, i) => { const f = e.life / e.S.life; e.S = S[i]; if (!e.down) e.life = Math.max(1, f * S[i].life); r.world.curse(e); }); } }
 const gain = (h, it) => { const [k, g] = bestKey(h, it); return k ? g : -1; };
 function equipBest(h) { let n = 0; for (let pass = 0; pass < 2; pass++) for (const sl of ['weapon', 'offhand', 'helm', 'chest', 'gloves', 'boots', 'ring', 'ring', 'amulet']) { let b = null, g = .002; for (const it of G.stash) if (it.slot === sl) { if (sl === 'weapon' && h.gear.weapon && (KITS[it.wt].ai !== kitOf(h).ai || KITS[it.wt].cast !== kitOf(h).cast || (it.wt === 'bow') !== (h.gear.weapon.wt === 'bow'))) continue; const q = gain(h, it); if (q > g) { g = q; b = it; } } if (b) { equip(h, b); n++; } } return n; } // keeps the hero's fighting style
-if (typeof module !== 'undefined') { Object.assign(globalThis, { MAPFIX, CLASSES, AFFIX, KITS, SLOTS, TYPES, kitOf, mainGem, GEMS }); module.exports = { hitRange, weaponStats, isLocal, reweigh, equip, whyNot, groupStats, groupScale, World, makeHero, makeParty, goHome, tickParty, catchUp, equipBest, runOf, newGame, upgrade, makeMap, launch, setGem, makeGem, claimQuest, questState, GEMS, calc, makeItem, itemName, sellValue, useOrb, reqs, typeOf, ORBS, AFFIX, HOOK, setG: g => G = g, RUNS, mlvl, rowsFor }; }
+if (typeof module !== 'undefined') { Object.assign(globalThis, { DROPW, RN1, RN2, LOOKS, GROUPS, typeOf, MAPFIX, CLASSES, AFFIX, KITS, SLOTS, TYPES, kitOf, mainGem, GEMS }); module.exports = { hitRange, weaponStats, isLocal, reweigh, equip, whyNot, groupStats, groupScale, World, makeHero, makeParty, goHome, tickParty, catchUp, equipBest, runOf, newGame, upgrade, makeMap, launch, setGem, makeGem, claimQuest, questState, GEMS, calc, makeItem, itemName, sellValue, useOrb, reqs, typeOf, ORBS, AFFIX, HOOK, setG: g => G = g, RUNS, mlvl, rowsFor }; }
