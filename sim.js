@@ -201,7 +201,7 @@ const BIOMES = [
 const MAX_TIER = 100, STASH = 60, MAX_HEROES = 6, RECRUIT = [250, 1200, 5000, 20000, 60000];
 const mlvl = tier => Math.round(1 + (tier - 1) * .9); // item level: tier 96 and up can drop every tier 1 affix
 const biomeOf = tier => BIOMES[(tier - 1) % BIOMES.length];
-const xpNeed = l => Math.floor(60 * Math.pow(l, 1.75));
+const xpNeed = l => Math.floor(90 * Math.pow(l, 1.75));
 const MAMA = { cubs: 3, fury: .3, everywhere: 1 }; // how many cubs she calls, how much faster she attacks for each one lost, and whether she guards every area for now. Set everywhere to 0 to leave her in Greenreach only
 const KINDS = {
   swarm:  { life: .5, dmg: .55, spd: 5, r: .4, range: 1.2, aps: 1.2, xp: .6 },
@@ -727,9 +727,10 @@ function tickParty(p, dt) {
   if (r.phase === 'map') { r.world.step(dt); if (r.world.done || r.world.dead) { r.phase = r.world.dead ? 'down' : 'camp'; r.t = r.world.dead ? 9 : 7; r.last = finishRun(p, r.world); } }
   else if ((r.t -= dt) <= 0) { if (p.next !== 'rest' || !r.last || r.fresh) { const m = mapFor(p); p.tier = m.tier; r.fresh = 0; r.world = new World(p, m); r.phase = 'map'; } else { G.parties.splice(G.parties.indexOf(p), 1); RUNS.delete(p.id); HOOK.home(p); } }
 }
+const AWAY_MAX = 3600; // heroes earn for one hour at most while the game is closed
 // Time away: play up to four minutes for real, then scale the haul for the rest.
 function catchUp(sec) {
-  sec = Math.min(sec, 12 * 3600); const sum = { items: 0, gold: 0, maps: 0, orbs: 0, sec };
+  sec = Math.min(sec, AWAY_MAX); const sum = { items: 0, gold: 0, maps: 0, orbs: 0, sec };
   for (const p of [...G.parties]) { if (p.next === 'rest' && runOf(p).phase !== 'map') continue; const real = Math.min(sec, 240); p.tally = { items: 0, gold: 0, xp: 0, maps: 0, kills: 0, orbs: {}, mats: {} };
     for (let t = 0; t < real; t += 1 / 15) { tickParty(p, 1 / 15); const w = runOf(p).world; if (w) w.events.length = 0; }
     const T = p.tally, k = p.next === 'rest' ? 0 : (sec - real) / real; delete p.tally; const mul = o => { const q = {}; for (const e in o) q[e] = Math.round(o[e] * k); return q; };
