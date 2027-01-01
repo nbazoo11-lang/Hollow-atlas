@@ -60,7 +60,7 @@ const GEMS = {
 };
 // Gems drop in four rarities and grow from level 1 to 20 while a hero uses them. A better rarity is the same skill with better numbers:
 // it starts a little stronger (GEMDMG) and gains more with every level (GEMLV). Rare and epic hardly ever drop: see GEMDROP
-const GEMR = ['Common', 'Magic', 'Rare', 'Epic'], GEMDMG = [1, 1.03, 1.06, 1.1], GEMLV = [.08, .09, .1, .12], GEMMAX = 20, GEMDROP = [[0, 74.934], [1, 25], [2, .06], [3, .006]];
+const GEMR = ['Common', 'Magic', 'Rare', 'Epic'], GEMDMG = [1, 1.03, 1.06, 1.1], GEMLV = [.08, .09, .1, .12], GEMMAX = 20, GEMQ = .7, GEMDROP = [[0, 74.934], [1, 25], [2, .06 / GEMQ], [3, .006 / GEMQ]]; // GEMQ thins out common and magic gems only: rare and epic drop as often as before
 const gemLvMul = (l, r = 0) => 1 + GEMLV[r] * (clamp(l || 1, 1, GEMMAX) - 1), gemPower = it => GEMDMG[it.r || 0] * gemLvMul(it.lvl, it.r || 0);
 // A gem worn from the start is level 10 when its hero is about 42 and level 20 when they are about 88
 const gemHeroLv = g => 1 + (g - 1) * 4.6, gemLevelFor = heroLv => clamp(Math.floor((heroLv - 1) / 4.6) + 1, 1, GEMMAX);
@@ -618,8 +618,8 @@ class World {
   kill(m, by) {
     if (!this.mons.includes(m)) return; this.mons.splice(this.mons.indexOf(m), 1); this.kills++; this.stuckN = 0; if (by && !by.down) by.life = Math.min(by.S.life, by.life + by.S.lok); this.ev('kill', { m }); if (m.mum) { const b = this.mons.find(o => o.id === m.mum); if (b) { b.fury = (b.fury || 0) + 1; this.ev('fury', { x: b.x, z: b.z, n: b.fury }); } } const q = [1, 2.2, 5][m.rar], boss = m.kind === 'boss';
     this.xp += (1 + this.best('xpg') / 100) * KINDS[m.kind].xp * (4 + this.lvl * 2.2) * (boss ? 1 : [1, 1.5, 2.5][m.rar]);
-    if (m.mama) this.crater(m.x, m.z, 4.2); if (boss) { this.boss = this.mons.find(o => o.kind === 'boss') || null; this.times(.9 * GEARQ, () => this.dropItem(m, 1.4)); this.times(.5, () => this.dropMap(m)); this.times(.14, () => this.dropGem(m)); for (let k = Math.floor(.7 * this.sLoot + R()); k > 0; k--) this.dropOrb(m); this.dropGold(m, 14); return; }
-    this.times(.013 * q * GEARQ, () => this.dropItem(m, m.rar * .6)); this.times(.007 * q, () => this.dropMap(m)); this.times(.0016 * q, () => this.dropGem(m)); for (let k = Math.floor(.011 * q * this.sLoot + R()); k > 0; k--) this.dropOrb(m); if (R() < .3) this.dropGold(m, q); if (R() < .14) this.dropMat(m, pick(['hide', 'hide', 'dust', 'iron']));
+    if (m.mama) this.crater(m.x, m.z, 4.2); if (boss) { this.boss = this.mons.find(o => o.kind === 'boss') || null; this.times(.9 * GEARQ, () => this.dropItem(m, 1.4)); this.times(.5, () => this.dropMap(m)); this.times(.14 * GEMQ, () => this.dropGem(m)); for (let k = Math.floor(.7 * this.sLoot + R()); k > 0; k--) this.dropOrb(m); this.dropGold(m, 14); return; }
+    this.times(.013 * q * GEARQ, () => this.dropItem(m, m.rar * .6)); this.times(.007 * q, () => this.dropMap(m)); this.times(.0016 * q * GEMQ, () => this.dropGem(m)); for (let k = Math.floor(.011 * q * this.sLoot + R()); k > 0; k--) this.dropOrb(m); if (R() < .3) this.dropGold(m, q); if (R() < .14) this.dropMat(m, pick(['hide', 'hide', 'dust', 'iron']));
   }
   // Loot is yours the moment it is picked up. The bag only remembers it for the end-of-map summary.
   dropItem(o, bonus) { const it = makeItem(this.lvl + (o.kind === 'boss' ? 2 : 0), rollRarity(this.luck('find'), bonus), R() < .35 ? pick(this.biome.lean) : undefined); this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: itemName(it), r: it.r }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
