@@ -298,7 +298,7 @@ function calc(h) { // with two weapons, a hero has two sets of numbers and switc
   const b = calcHand(h, w2); for (const q of [o, b]) { q.aps *= PAIR; if (q.sk && q.sk.g.kind !== 'spell') { q.sk.aps *= PAIR; q.sk.mp = +(q.sk.mp / PAIR).toFixed(1); } } o.alt = b; finish(b, h, b.sum); finish(o, h, o.sum); return o; }
 function calcHand(h, hand) {
   const c = HERO, K = hand ? KITS[hand.wt] : FIST, s = {}; for (const k in AFFIX) s[k] = 0; for (const k in STATX) s[k] = 0; const off = [];
-  for (const sl of SLOTS) { const it = h.gear[sl]; if (!it) continue; if (!meets(attrs(h, it), it) || sl === 'offhand' && !offFits(h.gear.weapon, it)) { off.push(sl); continue; } // unmet requirements switch an item off
+  for (const sl of SLOTS) { const it = h.gear[sl]; if (!it) continue; if (!h.scaled && !meets(attrs(h, it), it) || sl === 'offhand' && !offFits(h.gear.weapon, it)) { off.push(sl); continue; } // unmet requirements switch an item off
     for (const b of baseStats(it)) s[b.k] += b.v; for (const a of it.aff) if (a.k in s && !(it.slot === 'weapon' && isLocal(a.k, it.wt))) s[a.k] += a.v; }
   const W = weaponStats(hand && !off.includes(hand === h.gear.weapon ? 'weapon' : 'offhand') ? hand : null);
   for (const id of h.tree || []) { const n = TREE.nodes[id]; if (n) for (const k in n.s) s[k] += n.s[k]; }
@@ -364,7 +364,7 @@ function hitRange(q, k = 1) { let lo = 0, hi = 0; for (const e in q.parts) { lo 
 class World {
   constructor(party, map) {
     const tier = map.tier, biome = BIOMES[map.area], mod = {}; for (const k in MAPFIX) mod[k] = 0; for (const a of map.aff) mod[a.k] += a.v; const bonus = mapBonus(map);
-    const heroes = party.members.map(heroOf).filter(Boolean), n = heroes.length;
+    const heroes = party.members.map(heroOf).filter(Boolean).map(h => h.guest ? scaleHero(h, map.tier) : h), n = heroes.length;
     Object.assign(this, { party, map, mod, bonus, size: n, tier, lvl: mlvl(tier), biome, t: 0, events: [], mons: [], props: [], projs: [], zones: [], bag: emptyBag(), done: false, dead: false, xp: 0, kills: 0, id: uid(), low: 1, quiet: 0, fields: new Map(), fT: 0 });
     const gs = groupScale(n); this.sLife = gs.life; this.sDmg = gs.dmg; this.sLoot = gs.loot; this.sFind = gs.find;
     this.layout(); this.populate(); const S = groupStats(heroes), r = this.rooms[0];
@@ -643,6 +643,13 @@ function reweigh(g) { // saves from before weapons had their own speed and criti
     for (const a of it.aff) { const fix = f => { const rw = rowsFor(a.k, ty), r = rw && (rw.find(r => r.t === a.t) || rw[0]); a.v = r ? clamp(Math.round(a.v * f), r.lo, r.hi) : Math.max(1, Math.round(a.v * f)); }; if (a.k === 'crit') fix(isLocal('crit', ty) ? 7.7 : 4.6); else if (K && a.k === 'aspd') fix(1.15); else if (K && a.k in old) fix(K.dps * K.sec * .5 / (K.th ? 1.4 : 1)); else if (K && a.k === 'iphys') fix(K.th ? .9 : 1.25); } }
   return g; }
 const addTo = (o, p) => { for (const k in p) o[k] = (o[k] || 0) + p[k]; };
+// A borrowed hero is brought down to the map they help on: level, skill points and gear. What makes them special stays: a full set of great rolls is still great, only at this tier's numbers
+const guestLevel = tier => Math.round(5 + tier * .93);
+function scaleItem(it, il) { if (!it || it.slot === 'gem' || it.lvl <= il) return it; return Object.assign({}, it, { lvl: il, aff: it.aff.map(a => { const rows = rowsFor(a.k, typeOf(it)) || [], now = rows.find(r => r.t === a.t); if (!now || now.lvl <= il) return a; const to = rows.filter(r => r.lvl <= il).sort((x, y) => y.lvl - x.lvl)[0] || rows.reduce((x, y) => y.lvl < x.lvl ? y : x), q = now.hi > now.lo ? clamp((a.v - now.lo) / (now.hi - now.lo), 0, 1) : 1; return { k: a.k, t: to.t, v: Math.max(1, Math.round(to.lo + q * (to.hi - to.lo))) }; }) }); }
+function scaleTree(h, pts) { const all = new Set(h.tree || []); if (all.size <= pts || !h.cls) return h.tree || []; const own = new Set([TREE.starts[h.cls]]), out = []; // walks their own tree again, nearest notable first, until the points run out
+  while (out.length < pts) { const prev = new Map([...own].map(i => [i, -1])), q = [...own]; let hit = -1, near = -1; for (let i = 0; i < q.length && hit < 0; i++) for (const n of TREE.nodes[q[i]].adj) if (all.has(n) && !prev.has(n)) { prev.set(n, q[i]); q.push(n); if (near < 0) near = n; if (TREE.nodes[n].n) { hit = n; break; } }
+    if (hit < 0) hit = near; if (hit < 0) break; const path = []; for (let c = hit; !own.has(c); c = prev.get(c)) path.unshift(c); for (const c of path) if (out.length < pts) { own.add(c); out.push(c); } } return out; }
+function scaleHero(h, tier) { const lvl = Math.min(h.lvl, guestLevel(tier)), il = mlvl(tier), off = calc(h).off, gear = {}; for (const k in h.gear) if (!off.includes(k)) gear[k] = scaleItem(h.gear[k], il); return Object.assign({}, h, { lvl, gear, tree: scaleTree(h, lvl - 1 + (h.bonusPts || 0)), scaled: 1 }); }
 // Borrowed heroes (online only) stand in G.guests with a negative id. They fight like anyone else and count for the group size, but earn nothing here: their owner gets a reward from the server
 const heroOf = id => G.heroes.find(h => h.id === id) || (G.guests || []).find(h => h.id === id);
 const partyOf = h => G.parties.find(p => p.members.includes(h.id));
@@ -690,4 +697,4 @@ function equip(h, it, want) { const key = want && !whyNot(h, it, want) ? want : 
 function refresh(h) { const p = partyOf(h), r = p && RUNS.get(p.id); if (r && r.world && r.phase === 'map') { const S = groupStats(r.world.hs.map(e => e.hero)); r.world.hs.forEach((e, i) => { const f = e.life / e.S.life; e.S = S[i]; if (!e.down) e.life = Math.max(1, f * S[i].life); r.world.curse(e); }); } }
 const gain = (h, it) => { const [k, g] = bestKey(h, it); return k ? g : -1; };
 function equipBest(h) { let n = 0; for (let pass = 0; pass < 2; pass++) for (const sl of ['weapon', 'offhand', 'helm', 'chest', 'gloves', 'boots', 'ring', 'ring', 'amulet']) { let b = null, g = .002; for (const it of G.stash) if (it.slot === sl) { if (sl === 'weapon' && h.gear.weapon && (KITS[it.wt].ai !== kitOf(h).ai || KITS[it.wt].cast !== kitOf(h).cast || (it.wt === 'bow') !== (h.gear.weapon.wt === 'bow'))) continue; const q = gain(h, it); if (q > g) { g = q; b = it; } } if (b) { equip(h, b); n++; } } return n; } // keeps the hero's fighting style
-if (typeof module !== 'undefined') { Object.assign(globalThis, { DROPW, RN1, RN2, LOOKS, GROUPS, typeOf, MAPFIX, CLASSES, AFFIX, KITS, SLOTS, TYPES, kitOf, mainGem, GEMS }); module.exports = { hitRange, weaponStats, isLocal, reweigh, equip, whyNot, groupStats, groupScale, World, makeHero, makeParty, goHome, tickParty, catchUp, equipBest, runOf, newGame, upgrade, makeMap, launch, setGem, makeGem, claimQuest, questState, GEMS, calc, makeItem, itemName, sellValue, useOrb, reqs, typeOf, ORBS, AFFIX, HOOK, setG: g => G = g, RUNS, mlvl, rowsFor }; }
+if (typeof module !== 'undefined') { Object.assign(globalThis, { DROPW, RN1, RN2, LOOKS, GROUPS, typeOf, MAPFIX, CLASSES, AFFIX, KITS, SLOTS, TYPES, kitOf, mainGem, GEMS }); module.exports = { scaleHero, guestLevel, hitRange, weaponStats, isLocal, reweigh, equip, whyNot, groupStats, groupScale, World, makeHero, makeParty, goHome, tickParty, catchUp, equipBest, runOf, newGame, upgrade, makeMap, launch, setGem, makeGem, claimQuest, questState, GEMS, calc, makeItem, itemName, sellValue, useOrb, reqs, typeOf, ORBS, AFFIX, HOOK, setG: g => G = g, RUNS, mlvl, rowsFor }; }
