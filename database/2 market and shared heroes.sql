@@ -347,6 +347,34 @@ create or replace function public.game_features() returns jsonb language sql imm
 revoke execute on function public.game_features() from public, anon;
 grant execute on function public.game_features() to authenticated;
 
+/* ---------- who plays ---------- */
+-- Totals are counted at most once a minute, however many people look.
+create table if not exists atlas.census (one boolean primary key default true check (one), at timestamptz not null, players int not null, heroes int not null);
+alter table atlas.census enable row level security;
+-- Everyone who has a game, latest first, with their heroes. Shows only what the game shows anyway: player name, hero name, level, start, look and best tier.
+create or replace function public.game_players(p_page int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); ru jsonb; c atlas.census; o jsonb;
+begin
+  if me is null then raise exception 'Not signed in' using errcode = '28000'; end if;
+  select * into c from atlas.census;
+  if c.at is null or c.at < now() - interval '1 minute' then
+    insert into atlas.census as x (one, at, players, heroes) select true, now(), count(*), coalesce(sum(case when jsonb_typeof(data -> 'heroes') = 'array' then jsonb_array_length(data -> 'heroes') else 0 end), 0) from public.saves
+      on conflict (one) do update set at = excluded.at, players = excluded.players, heroes = excluded.heroes returning * into c;
+  end if;
+  select j into ru from atlas.rules;
+  select coalesce(jsonb_agg(jsonb_build_object('name', p.name, 'me', s.player = me, 'best', atlas.num(s.data -> 'best', 0, 100, 0), 'seen', case when s.updated_at > now() - interval '3 minutes' then 'now' when s.updated_at > now() - interval '1 day' then 'day' when s.updated_at > now() - interval '7 days' then 'week' else 'old' end,
+    'heroes', (select coalesce(jsonb_agg(jsonb_build_object('name', coalesce(nullif(trim(left(regexp_replace(h ->> 'name', '[^A-Za-z0-9 _''-]', '', 'g'), 16)), ''), 'Hero'), 'lvl', atlas.num(h -> 'lvl', 1, 100, 1),
+      'cls', case when (ru -> 'cls') ? (h ->> 'cls') then h ->> 'cls' else '' end, 'look', case when (ru -> 'looks') ? (h ->> 'look') then h ->> 'look' else ru -> 'looks' ->> 0 end) order by n), '[]')
+      from jsonb_array_elements(case when jsonb_typeof(s.data -> 'heroes') = 'array' then s.data -> 'heroes' else '[]' end) with ordinality e (h, n) where n <= 6)) order by s.updated_at desc, s.player), '[]') into o
+    from (select * from public.saves order by updated_at desc, player limit 25 offset greatest(0, least(400, coalesce(p_page, 0))) * 24) s join public.players p on p.id = s.player;
+  return jsonb_build_object('players', c.players, 'heroes', c.heroes, 'list', o,
+    'now', (select count(*) from public.saves where updated_at > now() - interval '3 minutes'), 'day', (select count(*) from public.saves where updated_at > now() - interval '1 day'), 'week', (select count(*) from public.saves where updated_at > now() - interval '7 days'));
+end $$;
+create index if not exists saves_updated on public.saves (updated_at desc);
+revoke execute on function public.game_players(int) from public, anon;
+grant execute on function public.game_players(int) to authenticated;
+
 revoke execute on all functions in schema atlas from public, anon, authenticated;
 revoke execute on function public.market_sell(bigint, text, text, int, bigint), public.market_buy(bigint, bigint), public.market_cancel(bigint), public.market_browse(jsonb), public.market_mine(), public.mail_take(bigint), public.share_hero(bigint), public.heroes_browse(text, int), public.hero_helped(bigint, int) from public, anon;
 grant execute on function public.market_sell(bigint, text, text, int, bigint), public.market_buy(bigint, bigint), public.market_cancel(bigint), public.market_browse(jsonb), public.market_mine(), public.mail_take(bigint), public.share_hero(bigint), public.heroes_browse(text, int), public.hero_helped(bigint, int) to authenticated;
