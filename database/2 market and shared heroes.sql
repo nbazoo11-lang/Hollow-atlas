@@ -120,7 +120,7 @@ begin
   select coalesce(jsonb_agg(n), '[]') into tr from (select distinct on (e #>> '{}') e n from jsonb_array_elements(case when jsonb_typeof(h -> 'tree') = 'array' then h -> 'tree' else '[]' end) e where jsonb_typeof(e) = 'number' and (e #>> '{}') ~ '^[0-9]{1,5}$' limit (lv - 1 + atlas.num(h -> 'bonusPts', 0, 30, 0)::int)) q;
   return jsonb_build_object('name', coalesce(nullif(trim(left(regexp_replace(h ->> 'name', '[^A-Za-z0-9 _''-]', '', 'g'), 16)), ''), 'Hero'),
     'cls', case when (ru -> 'cls') ? (h ->> 'cls') then h ->> 'cls' else '' end, 'look', case when (ru -> 'looks') ? (h ->> 'look') then h ->> 'look' else ru -> 'looks' ->> 0 end,
-    'lvl', lv, 'xp', 0, 'auto', '', 'clears', 0, 'deaths', 0, 'kills', 0, 'gear', g, 'tree', tr, 'links', ln);
+    'lvl', lv, 'role', case when h ->> 'role' in ('tank', 'dps', 'support') then h ->> 'role' else '' end, 'xp', 0, 'auto', '', 'clears', 0, 'deaths', 0, 'kills', 0, 'gear', g, 'tree', tr, 'links', ln);
 end $$;
 
 /* ---------- rolling rewards ---------- */
