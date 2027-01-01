@@ -201,7 +201,10 @@ const BIOMES = [
 const MAX_TIER = 100, STASH = 60, MAX_HEROES = 6, RECRUIT = [250, 1200, 5000, 20000, 60000];
 const mlvl = tier => Math.round(1 + (tier - 1) * .9); // item level: tier 96 and up can drop every tier 1 affix
 const biomeOf = tier => BIOMES[(tier - 1) % BIOMES.length];
-const xpNeed = l => Math.floor(90 * Math.pow(l, 1.75));
+// Experience for the next level. It climbs exponentially, and the last few levels climb hardest: on maps that suit the hero's level,
+// going from 99 to 100 takes as long as the whole way from 1 to 99. XPMAP is what one such map gives a lone hero without bonuses
+const XPMAP = l => 170 + 162 * Math.max(1, l - 3), XPTABLE = (() => { const END = 2.35, m = l => 90 * Math.pow(l, 1.75) * Math.exp(.015 * l) / XPMAP(l); let M = 0, S = 0; for (let l = 1; l < 99; l++) { M += m(l); S += END ** (l - 99); } const C = (M - m(99)) / (1 - S); return Array.from({ length: 100 }, (_, l) => l ? Math.floor((m(l) + C * END ** (l - 99)) * XPMAP(l)) : 0); })();
+const xpNeed = l => XPTABLE[Math.min(99, l)];
 const MAMA = { cubs: 3, fury: .3, everywhere: 1 }; // how many cubs she calls, how much faster she attacks for each one lost, and whether she guards every area for now. Set everywhere to 0 to leave her in Greenreach only
 const KINDS = {
   swarm:  { life: .5, dmg: .55, spd: 5, r: .4, range: 1.2, aps: 1.2, xp: .6 },
@@ -711,7 +714,7 @@ function stashAdd(it) { if (it.slot === 'gem') { if (G.stash.filter(i => i.slot 
   const here = G.stash.filter(i => !i.tab); if (here.length >= STASH) { const worst = here.reduce((a, b) => b.r < a.r || b.r === a.r && sellValue(b) < sellValue(a) ? b : a); if (worst.r > it.r) { G.gold += sellValue(it); return false; } G.gold += sellValue(worst); G.stash.splice(G.stash.indexOf(worst), 1); }
   G.stash.push(it); return true;
 }
-function giveXp(h, x) { if (h.lvl >= 100) return; h.xp += x; let up = 0; while (h.xp >= xpNeed(h.lvl)) { h.xp -= xpNeed(h.lvl); h.lvl++; up++; } if (up) { if (h.auto) autoSpend(h, h.auto); HOOK.level(h); } }
+function giveXp(h, x) { if (h.lvl >= 100) return; h.xp += x; let up = 0; while (h.lvl < 100 && h.xp >= xpNeed(h.lvl)) { h.xp -= xpNeed(h.lvl); h.lvl++; up++; } if (up) { if (h.auto) autoSpend(h, h.auto); HOOK.level(h); } }
 function finishRun(p, w) {
   const b = w.bag, lost = w.dead, items = b.items, scrapped = items.filter(i => i.scrapped).length, each = w.xp * (lost ? .5 : 1) * (.45 + .55 / w.size);
   for (const e of w.hs) { if (e.hero.guest) continue; if (!lost) e.hero.top = Math.max(e.hero.top || 0, w.tier); giveXp(e.hero, each); e.hero.kills += w.kills; lost ? e.hero.deaths++ : e.hero.clears++; }
