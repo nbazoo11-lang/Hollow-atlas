@@ -184,7 +184,7 @@ const ORBS = {
 const ORBRANK = ['Common', 'Uncommon', 'Rare', 'Very rare'];
 const MATS = { iron: 'Iron shards', hide: 'Beast hide', dust: 'Arcane dust' };
 const BIOMES = [
-  { n: 'Greenreach', el: 'phys', boss: 'The Root Warden', lean: ['helm','chest','gloves','boots'], ln: "armour" },
+  { n: 'Greenreach', el: 'phys', boss: 'Mama Bear', lean: ['helm','chest','gloves','boots'], ln: "armour" },
   { n: 'Saltmarsh shore', el: 'lightning', boss: 'Mother of Brine', lean: ['ring','amulet','quiver','bow','spear'], ln: "jewellery and ranged gear" },
   { n: 'Rime heights', el: 'cold', boss: 'Old Hoarfang', lean: ['wand','staff','sceptre','tome'], ln: "casters' gear" },
   { n: 'Cinder fells', el: 'fire', boss: 'The Slag King', lean: ['sword','greatsword','axe','greataxe','mace','hammer','shield'], ln: "melee weapons and shields" },
@@ -194,6 +194,7 @@ const MAX_TIER = 100, STASH = 60, MAX_HEROES = 6, RECRUIT = [250, 1200, 5000, 20
 const mlvl = tier => Math.round(1 + (tier - 1) * .9); // item level: tier 96 and up can drop every tier 1 affix
 const biomeOf = tier => BIOMES[(tier - 1) % BIOMES.length];
 const xpNeed = l => Math.floor(60 * Math.pow(l, 1.75));
+const MAMA = { cubs: 3, fury: .3 }; // how many cubs she calls, and how much faster she attacks for each one lost
 const KINDS = {
   swarm:  { life: .5, dmg: .55, spd: 5, r: .4, range: 1.2, aps: 1.2, xp: .6 },
   grunt:  { life: 1, dmg: 1, spd: 3.6, r: .55, range: 1.6, aps: .8, xp: 1 },
@@ -426,8 +427,11 @@ class World {
     if (!this.open(x, z)) { x = this.rooms[room].x + rnd(-1, 1); z = this.rooms[room].z + rnd(-1, 1); }
     const k = KINDS[kind], L = this.lvl, bs = kind === 'boss' ? 1 + this.mod.mboss / 100 : 1, life = this.sLife * bs * (1 + this.mod.mlife / 100) * 11 * Math.pow(1 + L * .17, 2) * Math.pow(1.04, this.tier) * (1 + Math.max(0, this.tier - 50) * .006) * k.life * [1, 1.8, 3][kind === 'boss' ? 0 : rar];
     const m = { id: uid(), kind, x, z, rar, room, life, max: life, dmg: this.sDmg * bs * (1 + this.mod.mdmg / 100) * 6.2 * Math.pow(1 + L * .16, 1.55) * Math.pow(1.0105, this.tier) * (1 + Math.max(0, this.tier - 50) * .005) * k.dmg * (rar && kind !== 'boss' ? 1.2 : 1), el: kind === 'caster' || kind === 'boss' ? this.biome.el : 'phys', spd: k.spd * (1 + this.mod.mspd / 100), r: k.r * (rar && kind !== 'boss' ? 1.12 : 1), cd: rnd(0, 1), slam: 3, slow: 0, aggro: false, face: rnd(0, 6), hitT: 0, atkT: 0, ph: rnd(0, 6), moving: false };
-    this.mons.push(m); return m;
+    if (kind === 'boss' && this.biome === BIOMES[0]) m.mama = 1; this.mons.push(m); return m;
   }
+  // Mama Bear: roars when she first sees the group, and again at half life, when three cubs come running. Every one of those cubs that dies makes her attack faster.
+  roar(m, t) { m.roarT = m.roarD = t; m.atkT = 0; m.cd = Math.max(m.cd, .3); this.ev('roar', { x: m.x, z: m.z, call: m.called ? 1 : 0 }); }
+  callCubs(m) { m.called = 1; this.roar(m, 1.6); for (let i = 0; i < MAMA.cubs; i++) { let x = m.x, z = m.z; for (let k = 0; k < 14; k++) { const a = i / MAMA.cubs * 6.283 + rnd(-.5, .5), r = rnd(2.2, 3.4); if (this.open(m.x + Math.sin(a) * r, m.z + Math.cos(a) * r)) { x = m.x + Math.sin(a) * r; z = m.z + Math.cos(a) * r; break; } } const c = this.addMon('swarm', x, z, 0, m.room); c.mum = m.id; c.aggro = true; this.total++; this.ev('cub', { x: c.x, z: c.z }); } }
   ev(k, o) { this.events.push(Object.assign({ k }, o)); }
   open(x, z) { const c = cellAt(x, z); return c >= 0 && this.walk[c] === 1; }
   los(a, b) { const d = dist(a, b), n = Math.ceil(d / .3); for (let i = 1; i < n; i++) if (!this.open(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n)) return false; return true; }
@@ -559,6 +563,11 @@ class World {
         if (!this.wall[i]) { this.walk[i] = 1; this.fields.clear(); this.broken = (this.broken || 0) + 1; for (const q of NBR[i]) if (!this.walk[q] && !this.wall[q]) { this.wall[q] = newWall(); this.ev('wall', { i: q, n: 0 }); } if (R() < .2) this.dropMat({ x: cx(i), z: cz(i) }, 'iron'); } }
       else if (this.walk[i] && this.dent[i] < DEEP && d < r * .5 && (pow > 1 || R() < .3)) { this.dent[i]++; this.ev('dent', { i }); } }
   }
+  // a sunken bowl: deepest in the middle, with walls and scenery around it blown apart. Hitting the same place again digs deeper
+  crater(x, z, r) { const was = new Map(), n = Math.ceil(r / ROW) + 1, c0 = cellAt(x, z); if (c0 < 0) return; const C = c0 % N, Z = c0 / N | 0; this.ev('crater', { x, z, r });
+    for (let b = Math.max(0, Z - n); b <= Math.min(N - 1, Z + n); b++) for (let a = Math.max(0, C - n); a <= Math.min(N - 1, C + n); a++) was.set(b * N + a, this.dent[b * N + a]);
+    this.chip(x, z, r, 3); for (const p of [...this.props]) if (Math.hypot(p.x - x, p.z - z) < r) { p.hp = Math.min(p.hp, 1); this.crack(p, { x, z }); }
+    for (const [i, d0] of was) { if (!this.walk[i]) continue; const d = Math.hypot(cx(i) - x, cz(i) - z) / r, to = d < .5 ? 2 : d < .95 ? 1 : 0, v = Math.min(DEEP, Math.max(d0 + (d < .35 && d0 ? 1 : 0), to)); if (v !== this.dent[i]) { this.dent[i] = v; this.ev('dent', { i }); } } }
   depth(x, z) { const c = cellAt(x, z); return c < 0 ? 0 : this.dent[c] * SINK; }
   crack(p, from) {
     if (p.hp <= 0) return; p.hp--; p.hitT = .15; this.quiet = 0; if (p.hp > 0) return this.ev('chip', { x: p.x, z: p.z, kind: p.kind });
@@ -572,9 +581,9 @@ class World {
   times(x, f) { x *= (1 + this.luck('quant') / 100) * this.sLoot; for (let n = Math.floor(x + R()); n > 0; n--) f(); }
   best(k) { return Math.max(...this.hs.map(h => h.S[k])); } // the group uses its best plunder stat
   kill(m, by) {
-    if (!this.mons.includes(m)) return; this.mons.splice(this.mons.indexOf(m), 1); this.kills++; this.stuckN = 0; if (by && !by.down) by.life = Math.min(by.S.life, by.life + by.S.lok); this.ev('kill', { m }); const q = [1, 2.2, 5][m.rar], boss = m.kind === 'boss';
+    if (!this.mons.includes(m)) return; this.mons.splice(this.mons.indexOf(m), 1); this.kills++; this.stuckN = 0; if (by && !by.down) by.life = Math.min(by.S.life, by.life + by.S.lok); this.ev('kill', { m }); if (m.mum) { const b = this.mons.find(o => o.id === m.mum); if (b) { b.fury = (b.fury || 0) + 1; this.ev('fury', { x: b.x, z: b.z, n: b.fury }); } } const q = [1, 2.2, 5][m.rar], boss = m.kind === 'boss';
     this.xp += (1 + this.best('xpg') / 100) * KINDS[m.kind].xp * (4 + this.lvl * 2.2) * (boss ? 1 : [1, 1.5, 2.5][m.rar]);
-    if (boss) { this.boss = this.mons.find(o => o.kind === 'boss') || null; this.times(.9, () => this.dropItem(m, 1.4)); this.times(.5, () => this.dropMap(m)); this.times(.14, () => this.dropGem(m)); for (let k = Math.floor(.7 * this.sLoot + R()); k > 0; k--) this.dropOrb(m); this.dropGold(m, 14); return; }
+    if (m.mama) this.crater(m.x, m.z, 4.2); if (boss) { this.boss = this.mons.find(o => o.kind === 'boss') || null; this.times(.9, () => this.dropItem(m, 1.4)); this.times(.5, () => this.dropMap(m)); this.times(.14, () => this.dropGem(m)); for (let k = Math.floor(.7 * this.sLoot + R()); k > 0; k--) this.dropOrb(m); this.dropGold(m, 14); return; }
     this.times(.013 * q, () => this.dropItem(m, m.rar * .6)); this.times(.007 * q, () => this.dropMap(m)); this.times(.0016 * q, () => this.dropGem(m)); for (let k = Math.floor(.011 * q * this.sLoot + R()); k > 0; k--) this.dropOrb(m); if (R() < .3) this.dropGold(m, q); if (R() < .14) this.dropMat(m, pick(['hide', 'hide', 'dust', 'iron']));
   }
   // Loot is yours the moment it is picked up. The bag only remembers it for the end-of-map summary.
@@ -597,13 +606,13 @@ class World {
   monsters(dt) {
     const up = this.alive(); if (!up.length) return; this.fT -= dt; const fresh = this.fT <= 0; if (fresh) this.fT = .4;
     for (const m of [...this.mons]) {
-      if (m.life <= 0) continue; this.dots(m, dt); if (m.life <= 0) continue; m.moving = false; if (m.iceCd > 0) m.iceCd -= dt; if (m.ice > 0) { m.ice -= dt; m.hitT -= dt; continue; } m.hitT -= dt; m.atkT -= dt; m.slow -= dt; if (m.tauntT) m.tauntT -= dt; const h = this.target(m, up), d = dist(m, h);
+      if (m.life <= 0) continue; this.dots(m, dt); if (m.life <= 0) continue; m.moving = false; if (m.iceCd > 0) m.iceCd -= dt; if (m.ice > 0) { m.ice -= dt; m.hitT -= dt; continue; } m.hitT -= dt; if (m.roarT > 0) { m.roarT -= dt; continue; } if (m.mama && !m.called && m.life < m.max * .5) { this.callCubs(m); continue; } m.atkT -= dt; m.slow -= dt; if (m.tauntT) m.tauntT -= dt; const h = this.target(m, up), d = dist(m, h);
       if (!m.aggro) { if (d < 10 && this.los(m, h)) for (const o of this.mons) if (o.room === m.room && dist(o, m) < 5) o.aggro = true; continue; }
       if (d > 30) continue;
-      const K = KINDS[m.kind], sp = m.spd * (m.slow > 0 ? .4 : 1) * dt; m.cd -= dt * (m.slow > 0 ? .5 : 1); const see = d < 14 && this.los(m, h);
-      if (m.kind === 'boss' && see && (m.slam -= dt) <= 0) { m.slam = 4.2; m.atkT = .9; m.cd = 1; const l = this.biome.el, v = pick(up); this.zones.push({ id: uid(), x: h.x, z: h.z, r: 3.4, t: 1.15, T: 1.15, dmg: m.dmg * 1.9, el: l, foe: 1, look: 'slam' });
-        if (m.life < m.max * .5) for (let i = 0; i < 3; i++) { const a = rnd(0, 6.3); this.zones.push({ id: uid(), x: v.x + Math.sin(a) * 4.5, z: v.z + Math.cos(a) * 4.5, r: 2.2, t: 1.5, T: 1.5, dmg: m.dmg * 1.3, el: l, foe: 1, look: 'slam' }); } }
-      if (d < K.range + .4 && see) { m.face = Math.atan2(h.x - m.x, h.z - m.z); if (m.cd <= 0) { m.cd = 1 / (K.aps * (1 + this.mod.mspd / 100)); m.atkT = .3;
+      const K = KINDS[m.kind], sp = m.spd * (m.slow > 0 ? .4 : 1) * dt; m.cd -= dt * (m.slow > 0 ? .5 : 1); const see = d < 14 && this.los(m, h); if (m.mama && !m.met && see) { m.met = 1; m.face = Math.atan2(h.x - m.x, h.z - m.z); this.roar(m, 1.3); continue; }
+      if (m.kind === 'boss' && see && (m.slam -= dt) <= 0) { m.slam = 4.2; m.atkT = m.atkD = .9; m.cd = 1; const l = this.biome.el, v = pick(up); this.zones.push({ id: uid(), x: h.x, z: h.z, r: 3.4, t: 1.15, T: 1.15, dmg: m.dmg * 1.9, el: l, foe: 1, look: 'slam', dig: m.mama ? 5 : 0 });
+        if (m.life < m.max * .5) for (let i = 0; i < 3; i++) { const a = rnd(0, 6.3); this.zones.push({ id: uid(), x: v.x + Math.sin(a) * 4.5, z: v.z + Math.cos(a) * 4.5, r: 2.2, t: 1.5, T: 1.5, dmg: m.dmg * 1.3, el: l, foe: 1, look: 'slam', dig: m.mama ? 3.2 : 0 }); } }
+      if (d < K.range + .4 && see) { m.face = Math.atan2(h.x - m.x, h.z - m.z); if (m.cd <= 0) { m.cd = 1 / (K.aps * (1 + this.mod.mspd / 100) * (1 + (m.fury || 0) * MAMA.fury)); m.atkT = m.atkD = m.mama ? .5 : .3; m.swipe = (m.swipe || 0) + 1; if (m.mama) { const x = m.x + Math.sin(m.face) * 2.4, z = m.z + Math.cos(m.face) * 2.4; this.chip(x, z, 1.9, 1); for (const p of [...this.props]) if (Math.hypot(p.x - x, p.z - z) < 2.4) this.crack(p, m); }
           if (K.ranged) { for (let n = this.mod.mproj, i = 0; i <= n; i++) { const a = m.face + (i - n / 2) * .2; this.projs.push({ id: uid(), foe: 1, x: m.x, z: m.z, vx: Math.sin(a) * 8.5, vz: Math.cos(a) * 8.5, t: 1.6, dmg: m.dmg, el: m.el, look: 'bolt', r: .3, hit: [] }); } } else this.hurt(h, m.dmg, m.kind === 'boss' ? 'phys' : m.el, m); } }
       else if (see) this.step1(m, h.x - m.x, h.z - m.z, sp); else { if (fresh || !h.mf) h.mf = this.toField(cellAt(h.x, h.z)); this.follow(m, h.mf, sp); }
       for (const o of this.mons) if (o !== m) { const dx = m.x - o.x, dz = m.z - o.z, q = m.r + o.r, l = dx * dx + dz * dz; if (l < q * q && l > .0001) { const s = Math.sqrt(l), k = (q - s) * .25 / s; if (this.open(m.x + dx * k, m.z + dz * k)) { m.x += dx * k; m.z += dz * k; } } }
@@ -625,7 +634,7 @@ class World {
     this.t0 = (this.t0 || 0) + dt;
     for (const z of this.zones) { z.t -= dt; if (z.t > 0) continue;
       if (z.look === 'burn') { this.scorch(z); z.t += .25; if ((z.left -= .25) <= 0) z.dead = 1; continue; }
-      if (z.foe) { this.ev('boom', { x: z.x, z: z.z, r: z.r, el: z.el, foe: 1 }); for (const h of this.hs) if (Math.hypot(z.x - h.x, z.z - h.z) < z.r) this.hurt(h, z.dmg, z.el); for (const p of [...this.props]) if (dist(p, z) < z.r) this.crack(p, z); this.chip(z.x, z.z, z.r + .5, 2); z.dead = 1; }
+      if (z.foe) { this.ev('boom', { x: z.x, z: z.z, r: z.r, el: z.el, foe: 1 }); for (const h of this.hs) if (Math.hypot(z.x - h.x, z.z - h.z) < z.r) this.hurt(h, z.dmg, z.el); for (const p of [...this.props]) if (dist(p, z) < z.r) this.crack(p, z); z.dig ? this.crater(z.x, z.z, z.dig) : this.chip(z.x, z.z, z.r + .5, 2); z.dead = 1; }
       else if (z.ticks) { this.blast(z.by, z.x, z.z, z.r, z.mult, z.el, 0, 1); z.t = z.gap; if (--z.ticks <= 0) z.dead = 1; }
       else { if (z.look === 'strike') this.ev('strike', { x: z.x, z: z.z }); this.blast(z.by, z.x, z.z, z.r, z.mult, z.el, z.look === 'meteor' || z.look === 'ball' && R() < .3, 0, z.sk); z.dead = 1; } }
     this.zones = this.zones.filter(z => !z.dead);
