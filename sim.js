@@ -57,7 +57,12 @@ const GEMS = {
   lightarrow: { kind: 'arrow', n: 'Lightning arrow', el: 'lightning', conv: 1, hit: 1.1, pierce: 3, boom: 1.9, extra: .3, eff: 1.3, d: 'An arrow of lightning that pierces monsters and bursts around each one it hits.' },
   burnarrow: { kind: 'arrow', n: 'Burning arrow', el: 'fire', conv: 1, hit: 1.35, boom: 1.8, extra: .4, ign: 35, eff: 1.5, d: 'A flaming arrow that sets off a small fire explosion and can set the target alight.' },
   iceshot: { kind: 'arrow', n: 'Ice shot', el: 'cold', conv: 1, hit: 1.2, cone: 4.5, extra: .55, freeze: 15, slow: 2.5, eff: 1.25, d: 'An arrow of ice that blasts a cone of cold out of the back of its target.' },
+  discipline: { kind: 'aid', n: 'Discipline', el: 'cold', cd: 10, pct: .35, r: 10, d: 'A burst of light that shields the whole group. The shield soaks up damage and fades within seconds.' },
 };
+const isAid = k => GEMS[k].kind === 'aid', AIDSLOT = 2, aidGem = h => h.links && h.links[AIDSLOT] && h.links[AIDSLOT][0] || null;
+// Which of the five skills a player can use: the main one, and the first with four sockets once the second quest is done. Support skills go there, everything else is a main skill
+const slotOpen = i => i === 0 || i === AIDSLOT && questState('roles') === 'claimed';
+const aidPct = (it, buffs = 1) => Math.min(.9, GEMS[it.gem].pct * (1 + (gemPower(it) - 1) * .4) * buffs);
 // Gems drop in four rarities and grow from level 1 to 20 while a hero uses them. A better rarity is the same skill with better numbers:
 // it starts a little stronger (GEMDMG) and gains more with every level (GEMLV). Rare and epic hardly ever drop: see GEMDROP
 const GEMR = ['Common', 'Magic', 'Rare', 'Epic'], GEMDMG = [1, 1.03, 1.06, 1.1], GEMLV = [.08, .09, .1, .12], GEMMAX = 20, GEMQ = .7, GEMDROP = [[0, 74.934], [1, 25], [2, .06 / GEMQ], [3, .006 / GEMQ]]; // GEMQ thins out common and magic gems only: rare and epic drop as often as before
@@ -65,18 +70,20 @@ const gemLvMul = (l, r = 0) => 1 + GEMLV[r] * (clamp(l || 1, 1, GEMMAX) - 1), ge
 // A gem worn from the start is level 10 when its hero is about 42 and level 20 when they are about 88
 const gemHeroLv = g => 1 + (g - 1) * 4.6, gemLevelFor = heroLv => clamp(Math.floor((heroLv - 1) / 4.6) + 1, 1, GEMMAX);
 const gemNeed = g => { let s = 0; const a = gemHeroLv(g), b = gemHeroLv(g + 1); for (let l = Math.floor(a); l < b; l++) s += xpNeed(l) * (Math.min(b, l + 1) - Math.max(a, l)); return Math.round(s); };
-function gemXp(h, x) { const it = mainGem(h); if (!it || it.lvl >= GEMMAX) return; it.xp = (it.xp || 0) + x; let up = 0; while (it.lvl < GEMMAX && it.xp >= gemNeed(it.lvl)) { it.xp -= gemNeed(it.lvl); it.lvl++; up++; } if (it.lvl >= GEMMAX) it.xp = 0; if (up) HOOK.gemLevel(h, it); }
-const LINKS = [6, 6, 4, 4, 4], OPEN = [1, 0, 0, 0, 0]; // five skills: two with six sockets, three with four. OPEN: how many sockets of each can be used so far. Supports come later
+function gemXp(h, x) { for (const it of [mainGem(h), aidGem(h)]) gemXp1(h, it, x); }
+function gemXp1(h, it, x) { if (!it || it.lvl >= GEMMAX) return; it.xp = (it.xp || 0) + x; let up = 0; while (it.lvl < GEMMAX && it.xp >= gemNeed(it.lvl)) { it.xp -= gemNeed(it.lvl); it.lvl++; up++; } if (it.lvl >= GEMMAX) it.xp = 0; if (up) HOOK.gemLevel(h, it); }
+const LINKS = [6, 6, 4, 4, 4]; // five skills: two with six sockets, three with four. Support gems for the small sockets come later
 const isMelee = K => K.ai === 'melee';
 const gemWorks = (g, K, h) => g.kind === 'spell' || (g.kind === 'arrow' ? !!h.gear.weapon && h.gear.weapon.wt === 'bow' : isMelee(K));
 const mainGem = h => h.links && h.links[0] && h.links[0][0] || null, gemCost = h => +(3 + h.lvl * .05).toFixed(1);
 const makeGem = (k, r = 0) => ({ id: uid(), slot: 'gem', gem: k, tab: 'gems', lvl: 1, xp: 0, r, aff: [], q: 0, roll: 1, ic: 0 });
-const QUESTS = { first: { n: 'First steps', d: 'Clear any map.', done: () => G.best >= 1, reward: Object.keys(GEMS) } };
+const QUESTS = { first: { n: 'First steps', d: 'Clear any map.', done: () => G.best >= 1, reward: Object.keys(GEMS).filter(k => !isAid(k)) },
+  roles: { n: 'Better together', d: 'Recruit a second hero, give two heroes a role, and clear a map together.', done: () => G.heroes.length > 1 && !!G.rolesRun, reward: ['discipline'] } };
 const questState = k => G.quests && G.quests[k] ? 'claimed' : QUESTS[k].done() ? 'ready' : 'open';
 function claimQuest(k, gem) { if (questState(k) !== 'ready' || !QUESTS[k].reward.includes(gem)) return null; G.quests = Object.assign({}, G.quests, { [k]: 2 }); const it = makeGem(gem); G.stash.push(it);
   const bow = i => i && i.slot === 'weapon' && i.wt === 'bow'; if (GEMS[gem].kind === 'arrow' && !G.stash.some(bow) && !G.heroes.some(h => bow(h.gear.weapon))) { const b = makeItem(1, 0, 'bow'); b.tab = 0; G.stash.push(b); it.bow = 1; } // a bow skill comes with something to shoot it with
   return it; }
-function setGem(h, it) { const old = mainGem(h); h.links = LINKS.map((n, i) => h.links && h.links[i] || Array(n).fill(null)); if (it) { const i = G.stash.indexOf(it); if (i < 0) return false; G.stash.splice(i, 1); } if (old) { old.tab = 'gems'; G.stash.push(old); } h.links[0][0] = it || null; refresh(h); return true; }
+function setGem(h, it, gi = it && isAid(it.gem) ? AIDSLOT : 0) { if (!slotOpen(gi)) return false; const old = h.links && h.links[gi] && h.links[gi][0] || null; h.links = LINKS.map((n, i) => h.links && h.links[i] || Array(n).fill(null)); if (it) { const i = G.stash.indexOf(it); if (i < 0) return false; G.stash.splice(i, 1); } if (old) { old.tab = 'gems'; G.stash.push(old); } h.links[gi][0] = it || null; refresh(h); return true; }
 const FIST = { ai: 'melee', at: '', range: 2, sec: .9, crit: 5, dps: 1, sp: .2, el: 'phys', threat: 1 };
 const kitOf = h => h.gear.weapon ? KITS[h.gear.weapon.wt] : FIST;
 const SLOTS = ['weapon', 'offhand', 'helm', 'chest', 'gloves', 'boots', 'ring', 'ring2', 'amulet'], SLOTN = { weapon: 'Weapon', offhand: 'Off hand', helm: 'Helmet', chest: 'Body armour', gloves: 'Gloves', boots: 'Boots', ring: 'Ring', ring2: 'Second ring', amulet: 'Amulet' };
@@ -408,7 +415,7 @@ const TOUGH = 1.25, tough = tier => TOUGH * gemLvMul(gemLevelFor(tier + 3) + ((t
 const ROLES = { tank: { n: 'Tank', d: 'Leads the way, and every few seconds taunts all nearby monsters into attacking them.' }, dps: { n: 'Damage', d: '15% faster attacks and casts, and 25% more damage over time. Ranged heroes keep their distance.' }, support: { n: 'Support', d: 'Every hit puts a small shield on the ally with the least life. It fades within seconds. Ranged heroes keep their distance.' } };
 const TAUNT = { every: 5, last: 3, r: 8 }, DPS = { speed: 1.15, dot: 1.25 }, SHIELD = { rate: .05, max: .15, fade: .35 }; // SHIELD: share of the ally's life for each second of attacking, the most it can hold, and how much of it is lost every second
 // How much tougher monsters get for a group. Tuned so that two or three heroes with the right roles and builds clear about as often as one alone, for more and better loot
-const groupScale = n => ({ life: [1, 2.3, 4][n - 1] || 2 ** (n - 1), dmg: [1, 1.8, 2.56][n - 1] || 1.6 ** (n - 1), loot: 1.6 ** (n - 1), find: 1.3 ** (n - 1) });
+const groupScale = n => ({ life: [1, 2.3, 4.2][n - 1] || 2 ** (n - 1), dmg: [1, 1.8, 2.7][n - 1] || 1.6 ** (n - 1), loot: 1.6 ** (n - 1), find: 1.3 ** (n - 1) });
 function rollHit(parts, sps) { let a = 0, b = 0; for (const e in parts) if (parts[e] > 0) { a += parts[e]; b += parts[e] * rnd(1 - sps[e], 1 + sps[e]); } return a ? b / a : 1; } // every kind of damage in a hit rolls its own range
 function hitRange(q, k = 1) { let lo = 0, hi = 0; for (const e in q.parts) { lo += q.parts[e] * (1 - q.sps[e]); hi += q.parts[e] * (1 + q.sps[e]); } return [Math.max(1, lo * k), Math.max(2, hi * k)]; }
 const HEROAIL = [['mign', 'burn', .2], ['mbld', 'cut', .2], ['mpois', 'tox', .07, .6]]; // map mods that leave damage over 4 seconds on a hero, as a share of the hit each second. Poison adds up
@@ -419,7 +426,7 @@ class World {
     Object.assign(this, { party, map, mod, bonus, size: n, tier, lvl: mlvl(tier), biome, t: 0, events: [], mons: [], props: [], projs: [], zones: [], bag: emptyBag(), done: false, dead: false, xp: 0, kills: 0, id: uid(), low: 1, quiet: 0, fields: new Map(), fT: 0 });
     const gs = groupScale(n); this.sLife = gs.life; this.sDmg = gs.dmg; this.sLoot = gs.loot; this.sFind = gs.find;
     this.layout(); this.populate(); const S = groupStats(heroes), r = this.rooms[0];
-    this.hs = heroes.map((h, i) => ({ id: h.id, hero: h, cls: h.cls, S: S[i], x: r.x + (n > 1 ? Math.cos(i * 6.28 / n) * 1.3 : 0), z: r.z + (n > 1 ? Math.sin(i * 6.28 / n) * 1.3 : 0), life: S[i].life, ward: S[i].ward, wardT: 0, mana: S[i].mana, face: 0, cd: [0, 1, 3], swing: 0, whirl: 0, whT: 0, slow: 0, roll: 0, rollCd: 0, leap: null, moving: false, anim: 0, castT: 0, buff: 0, guard: 0, down: false, up: 0, portals: PORTALS })); for (const h of this.hs) { h.role = n > 1 && ROLES[h.hero.role] ? h.hero.role : ''; h.shield = 0; h.shT = 0; h.tauntCd = 1; if (h.role === 'dps') for (const S of new Set([h.S, h.S.alt].filter(Boolean))) { S.aps *= DPS.speed; if (S.sk) S.sk.aps *= DPS.speed; S.ail *= DPS.dot; } this.curse(h); } this.tank = this.hs.find(h => h.role === 'tank') || null;
+    this.hs = heroes.map((h, i) => ({ id: h.id, hero: h, cls: h.cls, S: S[i], x: r.x + (n > 1 ? Math.cos(i * 6.28 / n) * 1.3 : 0), z: r.z + (n > 1 ? Math.sin(i * 6.28 / n) * 1.3 : 0), life: S[i].life, ward: S[i].ward, wardT: 0, mana: S[i].mana, face: 0, cd: [0, 1, 3], swing: 0, whirl: 0, whT: 0, slow: 0, roll: 0, rollCd: 0, leap: null, moving: false, anim: 0, castT: 0, buff: 0, guard: 0, down: false, up: 0, portals: PORTALS })); for (const h of this.hs) { h.role = n > 1 && ROLES[h.hero.role] ? h.hero.role : ''; h.shield = 0; h.shT = 0; h.tauntCd = 1; h.discT = 0; h.aidCd = 1.5; h.aid = h.hero.guest || slotOpen(AIDSLOT) ? aidGem(h.hero) : null; if (h.role === 'dps') for (const S of new Set([h.S, h.S.alt].filter(Boolean))) { S.aps *= DPS.speed; if (S.sk) S.sk.aps *= DPS.speed; S.ail *= DPS.dot; } this.curse(h); } this.tank = this.hs.find(h => h.role === 'tank') || null;
   }
   curse(h) { if (h.S.alt && !h.S.alt.alt) { h.S.alt.alt = h.S; } for (const S of h.S.alt ? [h.S, h.S.alt] : [h.S]) this.curse1(S); }
   curse1(S) { const M = this.mod, c = k => 1 - M[k] / 100; S.regen *= c('hreg'); S.mreg *= c('hmana'); for (const e of ['fire', 'cold', 'lightning', 'chaos']) S[e] = resIn(S[e], e, this.tier, M);
@@ -491,7 +498,7 @@ class World {
     for (const h of this.hs) {
       const S = h.S; h.moving = false;
       if (h.down) { if (h.portals > 0 && (h.up += dt) > 3) { const r = this.rooms[0]; h.portals--; h.down = false; h.ails = null; h.stunT = 0; h.life = S.life; h.ward = S.ward; h.mana = S.mana; h.x = r.x; h.z = r.z; this.quiet = 0; this.ev('revive', { x: h.x, z: h.z }); } continue; } // back in through a portal at the entrance
-      h.life = Math.min(S.life, h.life + S.regen * dt); if ((h.wardT -= dt) <= 0) h.ward = Math.min(S.ward, h.ward + S.ward * WARD.back * dt); h.mana = Math.min(S.mana, h.mana + S.mreg * dt); h.swing -= dt; h.slow -= dt; h.rollCd -= dt * S.rollq; h.castT -= dt; h.buff -= dt; h.guard -= dt; h.stunCd -= dt; h.shT += dt; if (h.shield > 0) h.shield = Math.max(0, h.shield - (h.shield * SHIELD.fade + S.life * .004) * dt); if (h.role === 'tank') this.taunt(h, dt); if (h.ails) for (const k in h.ails) { const o = h.ails[k]; if (o.t > 0) { o.t -= dt; h.life -= o.d * dt; } }
+      h.life = Math.min(S.life, h.life + S.regen * dt); if ((h.wardT -= dt) <= 0) h.ward = Math.min(S.ward, h.ward + S.ward * WARD.back * dt); h.mana = Math.min(S.mana, h.mana + S.mreg * dt); h.swing -= dt; h.slow -= dt; h.rollCd -= dt * S.rollq; h.castT -= dt; h.buff -= dt; h.guard -= dt; h.stunCd -= dt; h.shT += dt; h.discT -= dt; h.aidCd -= dt * S.cdr; if (h.shield > 0) h.shield = Math.max(0, h.shield - (h.shield * (h.discT > 0 ? .15 : SHIELD.fade) + S.life * .004) * dt); if (h.role === 'tank') this.taunt(h, dt); if (h.ails) for (const k in h.ails) { const o = h.ails[k]; if (o.t > 0) { o.t -= dt; h.life -= o.d * dt; } }
       for (let i = 1; i < 3; i++) h.cd[i] -= dt * S.cdr;
       if (h.leap) { const l = h.leap; l.t += dt / .45; h.x = l.x0 + (l.x1 - l.x0) * Math.min(1, l.t); h.z = l.z0 + (l.z1 - l.z0) * Math.min(1, l.t); if (l.t >= 1) { h.leap = null; this.blast(h, h.x, h.z, 3.4 * S.area, 2.4, 'phys', 1); } }
       else if (h.roll > 0) { h.roll -= dt; this.step1(h, h.rx, h.rz, S.move * 2.4 * dt); }
@@ -504,11 +511,17 @@ class World {
     for (const h of this.hs) if (!h.down) { this.low = Math.min(this.low, h.life / h.S.life); if (h.life <= 0) { h.down = true; h.up = 0; h.whirl = 0; h.leap = null; this.low = 0; this.ev('herodown', { x: h.x, z: h.z, n: h.hero.name }); } }
     if (!this.done && this.hs.every(h => h.down && h.portals <= 0)) this.dead = true;
   }
+  // Discipline: cast when a fight is on and the group needs it. Half strength on the caster, and a second one does nothing to a hero who was shielded moments ago
+  aidNow(h) { const mp = 2 * gemCost(h.hero); if (!h.aid || h.aidCd > 0 || h.swing > 0 || h.mana < mp) return false; const g = GEMS[h.aid.gem], on = this.mons.filter(m => m.aggro && dist(m, h) < 12), all = this.alive().filter(o => dist(o, h) < g.r);
+    if (!on.length || !(on.length > 2 || on.some(m => m.kind === 'boss' || m.rar === 2) || all.some(o => o.life < o.S.life * .8)) || !all.some(o => o.discT <= 0)) return false;
+    const pct = aidPct(h.aid, h.S.buffs), ids = []; h.aidCd = g.cd; h.mana -= mp; h.swing = .5; h.castT = .3; h.anim = 0; for (const o of all) if (o.discT <= 0) { o.discT = 6; o.shield = Math.max(o.shield, o.S.life * pct * (o === h ? .5 : 1)); ids.push({ x: o.x, z: o.z }); }
+    this.ev('cast', { id: h.id, cls: 'aid', el: g.el }); this.ev('disc', { x: h.x, z: h.z, r: g.r, on: ids }); return true; }
   taunt(h, dt) { if ((h.tauntCd -= dt) > 0) return; const L = this.mons.filter(m => dist(h, m) < TAUNT.r + m.r && (m.aggro || this.los(h, m))); if (!L.length) return; h.tauntCd = TAUNT.every; for (const m of L) { m.taunt = h; m.tauntT = TAUNT.last; m.aggro = true; } this.ev('taunt', { x: h.x, z: h.z, r: TAUNT.r }); }
   cover(h) { // a support's hit shields whoever is worst off. Counted by time, so slow and fast weapons give the same, and one swing through a crowd counts once
     if (h.shT < .15) return; const t = Math.min(1.5, h.shT); h.shT = 0; let b = null, s = 9; for (const o of this.hs) { if (o.down || dist(h, o) > 14) continue; const q = o.life / o.S.life + (o === h ? .05 : 0) - (o.role === 'tank' ? .05 : 0); if (q < s) { s = q; b = o; } }
-    if (b) { b.shield = Math.min(b.S.life * SHIELD.max, b.shield + b.S.life * SHIELD.rate * t * h.S.buffs); this.ev('shield', { x: b.x, z: b.z }); } }
+    if (b) { b.shield = Math.max(b.shield, Math.min(b.S.life * SHIELD.max, b.shield + b.S.life * SHIELD.rate * t * h.S.buffs)); this.ev('shield', { x: b.x, z: b.z }); } }
   think(h, dt) {
+    if (h.aid && this.aidNow(h)) return;
     const S = h.S, c = S.K, ai = c.ai, sp = S.move * (h.slow > 0 ? .6 : 1) * dt, rush = this.party.orders === 'rush';
     for (const z of this.zones) if (z.foe && z.t > 0 && z.t < .75 && h.rollCd <= 0 && Math.hypot(z.x - h.x, z.z - h.z) < z.r) { h.rollCd = 3.2; if (R() < .7) { let a = Math.atan2(h.x - z.x, h.z - z.z) + rnd(-.6, .6); if (!this.open(h.x + Math.sin(a) * 3, h.z + Math.cos(a) * 3)) a += 2.2; h.rx = Math.sin(a); h.rz = Math.cos(a); h.roll = .38; return; } }
     let tg = null, bd = rush ? 7 : 13;
@@ -742,7 +755,7 @@ function stashAdd(it) { if (it.slot === 'gem') { const L = G.stash.filter(i => i
 }
 function giveXp(h, x) { if (h.lvl >= 100) return; h.xp += x; let up = 0; while (h.lvl < 100 && h.xp >= xpNeed(h.lvl)) { h.xp -= xpNeed(h.lvl); h.lvl++; up++; } if (up) { if (h.auto) autoSpend(h, h.auto); HOOK.level(h); } }
 function finishRun(p, w) {
-  const b = w.bag, lost = w.dead, items = b.items, scrapped = items.filter(i => i.scrapped).length, each = w.xp * (lost ? .5 : 1) * (.45 + .55 / w.size);
+  if (!w.dead && !G.rolesRun && w.hs.filter(e => !e.hero.guest && e.role).length > 1) G.rolesRun = 1; const b = w.bag, lost = w.dead, items = b.items, scrapped = items.filter(i => i.scrapped).length, each = w.xp * (lost ? .5 : 1) * (.45 + .55 / w.size);
   for (const e of w.hs) { if (e.hero.guest) continue; if (!lost) e.hero.top = Math.max(e.hero.top || 0, w.tier); giveXp(e.hero, each); gemXp(e.hero, each); e.hero.kills += w.kills; lost ? e.hero.deaths++ : e.hero.clears++; }
   const T = p.tally; if (T) { T.items += items.length; T.gold += b.gold; T.xp += each; T.maps += lost ? 0 : 1; T.kills += w.kills; addTo(T.orbs, b.orbs); addTo(T.mats, b.mats); }
   const rep = { party: p, names: w.hs.map(e => e.hero.name), tier: w.tier, lost, items, kept: items.length - scrapped, scrapped, orbs: b.orbs, mats: b.mats, gold: b.gold, t: w.t, kills: w.kills, unlocked: 0 };
