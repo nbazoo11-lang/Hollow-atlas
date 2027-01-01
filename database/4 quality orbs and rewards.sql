@@ -27,6 +27,6 @@ begin
   return jsonb_build_object('ok', true, 'loot', t);
 end $$;
 
-update atlas.rules set j = jsonb_set(j, '{orbs}', '{"kindle":37.5,"shift":21,"graft":10.5,"heave":5,"crown":2,"tumult":2.2,"zenith":1,"sever":4.3,"hollow":11.5,"whet":2,"scrap":3}'::jsonb);
+update atlas.rules set j = jsonb_set(j, '{orbs}', '{"kindle":39,"shift":21.5,"graft":10.5,"heave":5,"crown":2,"tumult":2.2,"zenith":1,"sever":4.3,"hollow":12,"whet":1,"scrap":1.5}'::jsonb);
 
 select 'Quality orbs and rewards are ready' as result;
