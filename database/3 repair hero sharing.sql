@@ -25,6 +25,6 @@ begin
     'lvl', lv, 'xp', 0, 'auto', '', 'clears', 0, 'deaths', 0, 'kills', 0, 'gear', g, 'tree', tr, 'links', ln);
 end $$;
 
-update atlas.rules set j = jsonb_set(j, '{orbs}', (j -> 'orbs') || '{"graft": 14, "heave": 8, "crown": 3.5, "zenith": 1.5}'::jsonb);
+update atlas.rules set j = jsonb_set(j, '{orbs}', (j -> 'orbs') || '{"kindle":39.5,"shift":22.5,"graft":10.5,"heave":5,"crown":2,"tumult":2.2,"zenith":1,"sever":4.3,"hollow":13}'::jsonb);
 
 select 'Hero sharing is repaired' as result;

@@ -171,15 +171,15 @@ const maxAff = it => it.slot === 'map' && it.r === 2 ? 8 : RARITY[it.r].max; // 
 const tableOf = it => it.slot === 'map' ? MAPFIX : AFFIX, fixOf = (it, k) => tableOf(it)[k];
 const mapBonus = m => { let q = 0; for (const a of m.aff) { const F = MAPFIX[a.k]; q += F.W * (5 + 15 * (F.T - a.t) / (F.T - 1)); } return { quant: Math.round(q * (1 + (m.q || 0) / 40)), find: Math.round(q * .7 * (1 + (m.q || 0) / 40)) }; }; // extra loot for the danger
 const ORBS = {
-  kindle: { n: 'Kindling orb', d: 'Turns a common item magic', rk: 0, w: 42, ok: i => i.r === 0 },
-  shift:  { n: 'Shifting orb', d: 'Rerolls the affixes on a magic item', rk: 0, w: 24, ok: i => i.r === 1 },
-  graft:  { n: 'Grafting orb', d: 'Adds a second affix to a magic item with one', rk: 1, w: 14, ok: i => i.r === 1 && i.aff.length < 2 },
-  heave:  { n: 'Upheaval orb', d: 'Turns a common item rare', rk: 2, w: 8, ok: i => i.r === 0 },
-  crown:  { n: 'Crowning orb', d: 'Turns a magic item rare, keeping its affixes and adding one', rk: 3, w: 3.5, ok: i => i.r === 1 },
+  kindle: { n: 'Kindling orb', d: 'Turns a common item magic', rk: 0, w: 39.5, ok: i => i.r === 0 },
+  shift:  { n: 'Shifting orb', d: 'Rerolls the affixes on a magic item', rk: 0, w: 22.5, ok: i => i.r === 1 },
+  graft:  { n: 'Grafting orb', d: 'Adds a second affix to a magic item with one', rk: 1, w: 10.5, ok: i => i.r === 1 && i.aff.length < 2 },
+  heave:  { n: 'Upheaval orb', d: 'Turns a common item rare', rk: 2, w: 5, ok: i => i.r === 0 },
+  crown:  { n: 'Crowning orb', d: 'Turns a magic item rare, keeping its affixes and adding one', rk: 3, w: 2, ok: i => i.r === 1 },
   tumult: { n: 'Tumult orb', d: 'Rerolls every affix on a rare item', rk: 2, w: 2.2, ok: i => i.r === 2 },
-  zenith: { n: 'Zenith orb', d: 'Adds one affix to a rare item or map with room', rk: 3, w: 1.5, ok: i => i.r === 2 && i.aff.length < maxAff(i) },
-  sever:  { n: 'Severing orb', d: 'Removes one random affix', rk: 1, w: 4.5, ok: i => i.r > 0 && i.aff.length > 0 },
-  hollow: { n: 'Hollowing orb', d: 'Strips an item back to common', rk: 0, w: 14, ok: i => i.r > 0 },
+  zenith: { n: 'Zenith orb', d: 'Adds one affix to a rare item or map with room', rk: 3, w: 1, ok: i => i.r === 2 && i.aff.length < maxAff(i) },
+  sever:  { n: 'Severing orb', d: 'Removes one random affix', rk: 1, w: 4.3, ok: i => i.r > 0 && i.aff.length > 0 },
+  hollow: { n: 'Hollowing orb', d: 'Strips an item back to common', rk: 0, w: 13, ok: i => i.r > 0 },
 };
 const ORBRANK = ['Common', 'Uncommon', 'Rare', 'Very rare'];
 const MATS = { iron: 'Iron shards', hide: 'Beast hide', dust: 'Arcane dust' };
