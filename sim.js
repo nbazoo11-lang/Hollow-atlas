@@ -58,21 +58,10 @@ const GEMS = {
   burnarrow: { kind: 'arrow', n: 'Burning arrow', el: 'fire', conv: 1, hit: 1.35, boom: 1.8, extra: .4, ign: 35, eff: 1.5, d: 'A flaming arrow that sets off a small fire explosion and can set the target alight.' },
   iceshot: { kind: 'arrow', n: 'Ice shot', el: 'cold', conv: 1, hit: 1.2, cone: 4.5, extra: .55, freeze: 15, slow: 2.5, eff: 1.25, d: 'An arrow of ice that blasts a cone of cold out of the back of its target.' },
 };
-// Gems drop in four rarities and grow from level 1 to 20 while a hero uses them. Damage is GEMDMG x (1 + GEMLV for every level after the first).
-// Rare and epic gems also change how the skill works: GEMUP holds what each of the two replaces. They are meant to be a story, not a plan: see GEMDROP
-const GEMR = ['Common', 'Magic', 'Rare', 'Epic'], GEMDMG = [1, 1.15, 1.4, 2], GEMLV = .08, GEMMAX = 20, GEMDROP = [[0, 74.934], [1, 25], [2, .06], [3, .006]];
-const GEMUP = {
-  molten: [{ n2: 6, eff: 2.1, up: 'Throws twice as many molten balls' }, { n2: 12, extra: .7, eff: 3.6, up: 'Erupts: four times the molten balls, and each hits harder' }],
-  lightning: [{ n2: 6, eff: 1.75, up: 'Sends out twice as many bolts' }, { n2: 14, extra: .6, eff: 3, up: 'A storm of bolts flies out in almost every direction' }],
-  glacial: [{ freeze: 50, boom: 2.2, extra: .5, eff: 1.9, up: 'Every hit sets off a burst of frost' }, { freeze: 80, boom: 3.8, extra: 1, eff: 3, up: 'Every hit sets off a huge frost nova at full damage' }],
-  fireball: [{ more: 1, boom: 2.6, eff: 1.9, up: 'Throws 2 fireballs with larger explosions' }, { more: 3, boom: 3.2, ground: .8, eff: 3.3, up: 'Throws 4 huge fireballs and turns the ground into an inferno' }],
-  frostbolt: [{ more: 2, eff: 1.5, up: 'Fires 3 lances at once' }, { more: 6, pierce: 9, eff: 2.6, up: 'Fires 7 lances that pierce everything in their way' }],
-  arc: [{ jumps: 8, keep: .97, eff: 1.8, up: 'Jumps to twice as many monsters and barely weakens' }, { jumps: 18, keep: 1.06, eff: 3, up: 'Jumps to 18 monsters and grows stronger with every jump' }],
-  lightarrow: [{ more: 1, boom: 2.5, extra: .4, eff: 1.9, up: 'Shoots 2 arrows with larger bursts' }, { more: 3, pierce: 9, boom: 3.2, extra: .6, eff: 3.3, up: 'Shoots 4 arrows that pierce everything and burst wide' }],
-  burnarrow: [{ boom: 2.6, extra: .7, eff: 2, up: 'A much larger explosion' }, { more: 2, boom: 3.4, extra: 1, eff: 3.5, up: 'Shoots 3 arrows, each exploding for full damage' }],
-  iceshot: [{ cone: 6, extra: .8, eff: 1.75, up: 'A longer, harder cone of ice' }, { more: 2, cone: 8, extra: 1.1, freeze: 45, eff: 3.2, up: 'Shoots 3 arrows, and the cones hit harder than the arrows' }],
-};
-const gemData = it => it.r >= 2 ? Object.assign({}, GEMS[it.gem], GEMUP[it.gem][it.r - 2]) : GEMS[it.gem], gemLvMul = l => 1 + GEMLV * (clamp(l || 1, 1, GEMMAX) - 1), gemPower = it => GEMDMG[it.r || 0] * gemLvMul(it.lvl);
+// Gems drop in four rarities and grow from level 1 to 20 while a hero uses them. A better rarity is the same skill with better numbers:
+// it starts a little stronger (GEMDMG) and gains more with every level (GEMLV). Rare and epic hardly ever drop: see GEMDROP
+const GEMR = ['Common', 'Magic', 'Rare', 'Epic'], GEMDMG = [1, 1.03, 1.06, 1.1], GEMLV = [.08, .09, .1, .12], GEMMAX = 20, GEMDROP = [[0, 74.934], [1, 25], [2, .06], [3, .006]];
+const gemLvMul = (l, r = 0) => 1 + GEMLV[r] * (clamp(l || 1, 1, GEMMAX) - 1), gemPower = it => GEMDMG[it.r || 0] * gemLvMul(it.lvl, it.r || 0);
 // A gem worn from the start is level 10 when its hero is about 42 and level 20 when they are about 88
 const gemHeroLv = g => 1 + (g - 1) * 4.6, gemLevelFor = heroLv => clamp(Math.floor((heroLv - 1) / 4.6) + 1, 1, GEMMAX);
 const gemNeed = g => { let s = 0; const a = gemHeroLv(g), b = gemHeroLv(g + 1); for (let l = Math.floor(a); l < b; l++) s += xpNeed(l) * (Math.min(b, l + 1) - Math.max(a, l)); return Math.round(s); };
@@ -375,7 +364,7 @@ function calcHand(h, hand) {
     ign: s.ign, bleed: s.bleed, poison: s.poison, shock: s.shock, freeze: s.freeze + (s.chill ? 100 : 0), ail: 1 + s.ail / 100, lone: s.lone,
     threat: K.threat * (1 + s.threat / 100) * (1 + s.mThreat / 100), heal: 1 + s.heal / 100, aDmg: s.aDmg * au, aReg: s.aReg * au, aLess: s.aLess * au, aLife: s.aLife * au, aDef: s.aDef * au, aRes: s.aRes * au, aSpd: s.aSpd * au, aCrit: s.aCrit * au, aMana: s.aMana * au, buffs: au, proj: s.proj, evade: Math.min(DODGE.cap, dodgeOf(ev, h.lvl) + s.evade), rollq: 1 + s.rollq / 100,
   };
-  const gem = mainGem(h), gd = gem && gemData(gem); o.gem = gem ? gem.gem : ''; o.sk = null;
+  const gem = mainGem(h), gd = gem && GEMS[gem.gem]; o.gem = gem ? gem.gem : ''; o.sk = null;
   if (gd && gemWorks(gd, K, h)) {
     const more = Math.max(.2, 1 + s.mDmg / 100); let p;
     if (gd.kind === 'spell') p = { phys: 0, fire: 0, cold: 0, lightning: 0, chaos: 0, [gd.el]: (7 + h.lvl * 1.25) * (1 + h.lvl * .038) * gd.base * (1 + (s.ispell + I10 + inc[gd.el] + s.iall) / 100) * more };
@@ -558,7 +547,6 @@ class World {
     if (heavy || R() < .3) this.chip(h.x + Math.sin(h.face) * 1.6, h.z + Math.cos(h.face) * 1.6, S.K.th ? 2 : 1.4);
     const inArc = o => { const d = dist(h, o); if (d > r * a + o.r) return false; let q = Math.abs(Math.atan2(o.x - h.x, o.z - h.z) - h.face); if (q > Math.PI) q = 2 * Math.PI - q; return q < 1.25 || d < .9; }, tx = t.x, tz = t.z;
     for (const m of [...this.mons]) if (m === t || inArc(m)) this.hit(h, m, g.hit, sk.el, 0, sk); for (const p of [...this.props]) if (inArc(p)) this.crack(p, h);
-    if (g.boom) this.burst({ by: h, sk, vx: Math.sin(h.face), vz: Math.cos(h.face) }, { id: t.id, x: tx, z: tz, self: t });
     const n = g.n2 ? g.n2 + S.proj : 0;
     if (sk.id === 'molten') for (let i = 0; i < n; i++) { const b = i / n * 6.283 + rnd(-.6, .6), d = rnd(1.1, 3) * Math.sqrt(a); this.zones.push({ id: uid(), by: h, sk, x0: tx, z0: tz, x: tx + Math.sin(b) * d, z: tz + Math.cos(b) * d, r: 1.5 * a, t: .42 + i * .05, T: .42 + i * .05, mult: g.extra, el: 'fire', look: 'ball' }); }
     if (sk.id === 'lightning') for (let i = 0; i < n; i++) { const b = h.face + (i - (n - 1) / 2) * .42; this.projs.push({ id: uid(), by: h, sk, x: tx, z: tz, vx: Math.sin(b) * 17, vz: Math.cos(b) * 17, t: .55, mult: g.extra, el: 'lightning', look: 'spark', r: .4, pierce: 4, hit: [t.id] }); }
@@ -566,17 +554,17 @@ class World {
   use(h, sk) { h.mana -= sk.mp; h.anim = 0; h.castT = .3; h.swing = 1 / (sk.aps * (h.buff > 0 ? 1.2 : 1)); this.ev('cast', { id: h.id, cls: 'shot', el: sk.el, sk: sk.id }); }
   shoot(h, t, sk, n, gap, v, o) { for (let i = 0; i < n; i++) { const b = h.face + (i - (n - 1) / 2) * gap; this.projs.push(Object.assign({ id: uid(), by: h, sk, x: h.x, z: h.z, vx: Math.sin(b) * v, vz: Math.cos(b) * v, t: 16 / v, mult: 1, el: sk.el, r: .35, pierce: 0, hit: [], free: dist(h, t) }, o)); } }
   spell(h, t, sk) {
-    const S = h.S, a = S.area, g = sk.g, n = 1 + S.proj + (g.more || 0); this.use(h, sk);
+    const S = h.S, a = S.area, g = sk.g, n = 1 + S.proj; this.use(h, sk);
     if (sk.id === 'fireball') return this.shoot(h, t, sk, n, .22, 15, { look: 'fire', boom: g.boom * a, ground: g.ground });
-    if (sk.id === 'frostbolt') return this.shoot(h, t, sk, n, .14, 22, { look: 'lance', r: .4, pierce: g.pierce || 0 });
+    if (sk.id === 'frostbolt') return this.shoot(h, t, sk, n, .14, 22, { look: 'lance', r: .4 });
     const pts = [{ x: h.x, z: h.z }], done = new Set(); let cur = t, mult = 1; // arc: straight to the target, then on to the nearest monster it has not touched
     for (let i = 0; i <= g.jumps + S.proj && cur; i++) { pts.push({ x: cur.x, z: cur.z }); done.add(cur); const from = { x: cur.x, z: cur.z }; this.hit(h, cur, mult, 'lightning', 0, sk); mult *= g.keep; cur = null; let b = 5 * a; for (const m of this.mons) { const d = dist(from, m); if (!done.has(m) && d < b) { b = d; cur = m; } } }
     this.ev('chain', { pts });
   }
-  arrow(h, t, sk) { this.use(h, sk); this.shoot(h, t, sk, 1 + h.S.proj + (sk.g.more || 0), .12, 22, { look: 'arrow', pierce: sk.g.pierce || 0, mult: sk.g.hit, burst: 1 }); }
+  arrow(h, t, sk) { this.use(h, sk); this.shoot(h, t, sk, 1 + h.S.proj, .12, 22, { look: 'arrow', pierce: sk.g.pierce || 0, mult: sk.g.hit, burst: 1 }); }
   burst(p, o) { // what a skill arrow does to whatever stands around the monster it hit
     const h = p.by, sk = p.sk, g = sk.g, a = h.S.area;
-    if (g.boom) { const r = g.boom * a; this.ev('boom', { x: o.x, z: o.z, r: r * .85, el: sk.el }); for (const m of [...this.mons]) if (m !== o && m !== o.self && dist(m, o) < r + m.r) this.hit(h, m, g.extra, sk.el, 0, sk); for (const q of [...this.props]) if (dist(q, o) < r + q.r) this.crack(q, { x: o.x, z: o.z, by: h }); }
+    if (g.boom) { const r = g.boom * a; this.ev('boom', { x: o.x, z: o.z, r: r * .85, el: sk.el }); for (const m of [...this.mons]) if (m !== o && dist(m, o) < r + m.r) this.hit(h, m, g.extra, sk.el, 0, sk); for (const q of [...this.props]) if (dist(q, o) < r + q.r) this.crack(q, { x: o.x, z: o.z, by: h }); }
     if (g.cone) { const face = Math.atan2(p.vx, p.vz), r = g.cone * a; this.ev('cone', { x: o.x, z: o.z, face, r }); const inside = m => { if (dist(m, o) > r + m.r) return false; let q = Math.abs(Math.atan2(m.x - o.x, m.z - o.z) - face); if (q > Math.PI) q = 2 * Math.PI - q; return q < .65; }; for (const m of [...this.mons]) if (m !== o && inside(m)) this.hit(h, m, g.extra, sk.el, 0, sk); for (const q of [...this.props]) if (inside(q)) this.crack(q, { x: o.x, z: o.z, by: h }); }
   }
   ground(h, x, z, r, sk, share) { // burning ground: damage every second to whatever stands in it. Patches from one hero do not add up
@@ -772,4 +760,4 @@ function equip(h, it, want) { const key = want && !whyNot(h, it, want) ? want : 
 function refresh(h) { const p = partyOf(h), r = p && RUNS.get(p.id); if (r && r.world && r.phase === 'map') { const S = groupStats(r.world.hs.map(e => e.hero)); r.world.hs.forEach((e, i) => { const f = e.life / e.S.life; e.S = S[i]; if (!e.down) e.life = Math.max(1, f * S[i].life); r.world.curse(e); }); } }
 const gain = (h, it) => { const [k, g] = bestKey(h, it); return k ? g : -1; };
 function equipBest(h) { let n = 0; for (let pass = 0; pass < 2; pass++) for (const sl of ['weapon', 'offhand', 'helm', 'chest', 'gloves', 'boots', 'ring', 'ring', 'amulet']) { let b = null, g = .002; for (const it of G.stash) if (it.slot === sl) { if (sl === 'weapon' && h.gear.weapon && (KITS[it.wt].ai !== kitOf(h).ai || KITS[it.wt].cast !== kitOf(h).cast || (it.wt === 'bow') !== (h.gear.weapon.wt === 'bow'))) continue; const q = gain(h, it); if (q > g) { g = q; b = it; } } if (b) { equip(h, b); n++; } } return n; } // keeps the hero's fighting style
-if (typeof module !== 'undefined') { Object.assign(globalThis, { DODGE, WARD, dodgeOf, GROUP_MAX, RES_TIER, resIn, DROPW, RN1, RN2, LOOKS, GROUPS, typeOf, MAPFIX, CLASSES, AFFIX, KITS, SLOTS, TYPES, kitOf, mainGem, GEMS }); module.exports = { scaleHero, guestLevel, hitRange, weaponStats, isLocal, reweigh, equip, whyNot, groupStats, groupScale, World, makeHero, makeParty, goHome, tickParty, catchUp, equipBest, runOf, newGame, upgrade, makeMap, launch, setGem, makeGem, gemData, gemNeed, gemXp, claimQuest, questState, GEMS, calc, makeItem, itemName, sellValue, shopNow, shopBuy, shopReroll, forgeItem, useOrb, reqs, typeOf, ORBS, AFFIX, HOOK, setG: g => G = g, RUNS, mlvl, rowsFor }; }
+if (typeof module !== 'undefined') { Object.assign(globalThis, { DODGE, WARD, dodgeOf, GROUP_MAX, RES_TIER, resIn, DROPW, RN1, RN2, LOOKS, GROUPS, typeOf, MAPFIX, CLASSES, AFFIX, KITS, SLOTS, TYPES, kitOf, mainGem, GEMS }); module.exports = { scaleHero, guestLevel, hitRange, weaponStats, isLocal, reweigh, equip, whyNot, groupStats, groupScale, World, makeHero, makeParty, goHome, tickParty, catchUp, equipBest, runOf, newGame, upgrade, makeMap, launch, setGem, makeGem, gemNeed, gemXp, claimQuest, questState, GEMS, calc, makeItem, itemName, sellValue, shopNow, shopBuy, shopReroll, forgeItem, useOrb, reqs, typeOf, ORBS, AFFIX, HOOK, setG: g => G = g, RUNS, mlvl, rowsFor }; }
