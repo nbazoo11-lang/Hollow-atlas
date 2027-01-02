@@ -5,3 +5,5 @@ Character template by ErisEsra (www.erisesra.com)
 16x16 Weapons RPG Icons
 three.js (threejs.org), MIT License
 3D heroes generated with Meshy (www.meshy.ai), finished in Blender
+
+Skies: HDRIs "park", "sky", "venice", "dawn" and "sunrise" from Poly Haven (CC0), by way of @pmndrs/assets.

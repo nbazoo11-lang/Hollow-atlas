@@ -431,6 +431,10 @@ const groupScale = n => ({ life: [1, 2.5, 4.8][n - 1] || 2 ** (n - 1), dmg: [1, 
 function rollHit(parts, sps) { let a = 0, b = 0; for (const e in parts) if (parts[e] > 0) { a += parts[e]; b += parts[e] * rnd(1 - sps[e], 1 + sps[e]); } return a ? b / a : 1; } // every kind of damage in a hit rolls its own range
 function hitRange(q, k = 1) { let lo = 0, hi = 0; for (const e in q.parts) { lo += q.parts[e] * (1 - q.sps[e]); hi += q.parts[e] * (1 + q.sps[e]); } return [Math.max(1, lo * k), Math.max(2, hi * k)]; }
 const HEROAIL = [['mign', 'burn', .2], ['mbld', 'cut', .2], ['mpois', 'tox', .07, .6]]; // map mods that leave damage over 4 seconds on a hero, as a share of the hit each second. Poison adds up
+// Land shaped by noise. Smooth hills, organic clearings, winding paths, lakes and woods
+const LANDN = { on: 1 };
+const vn = (x, y, s) => { const h = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); }, X = Math.floor(x), Y = Math.floor(y), e = t => t * t * (3 - 2 * t), u = e(x - X), v = e(y - Y); return (h(X, Y) * (1 - u) + h(X + 1, Y) * u) * (1 - v) + (h(X, Y + 1) * (1 - u) + h(X + 1, Y + 1) * u) * v; };
+const fbm = (x, y, s) => vn(x, y, s) * .6 + vn(x * 2.1, y * 2.1, s + 9) * .28 + vn(x * 4.3, y * 4.3, s + 21) * .12;
 class World {
   constructor(party, map) {
     const tier = map.tier, biome = BIOMES[map.area], mod = {}; for (const k in MAPFIX) mod[k] = 0; for (const a of map.aff) mod[a.k] += a.v; const bonus = mapBonus(map);
@@ -460,11 +464,21 @@ class World {
       const dig = () => { w[y * N + x] = 1; if (y + 1 < N - 1) w[(y + 1) * N + x] = 1; if (x + 1 < N - 1) w[y * N + x + 1] = 1; };
       const gx = () => { while (x !== X) { dig(); x += Math.sign(X - x); } }, gy = () => { while (y !== Y) { dig(); y += Math.sign(Y - y); } };
       horiz ? (gx(), gy()) : (gy(), gx()); dig(); }
-    this.dent = new Uint8Array(N * N); // how many steps the floor has sunk, 0 to DEEP
-    this.wall = new Uint8Array(N * N); // layers left in each wall stack
-    let ring = []; for (let i = 0; i < N * N; i++) if (w[i]) ring.push(i);
-    for (let d = 0; d < 3; d++) { const next = []; for (const i of ring) for (const q of NBR[i]) if (!w[q] && !this.wall[q]) { this.wall[q] = newWall() + (d ? ri(0, d) : 0); next.push(q); } ring = next; }
+    if (LANDN.on) this.shape(w);
+    this.dent = new Uint8Array(N * N); this.wall = new Uint8Array(N * N);
+    let ring = []; for (let i = 0; i < N * N; i++) if (w[i]) ring.push(i); const sd = this.sd || 0, far = LANDN.on ? 9 : 3, seen = new Uint8Array(N * N); this.pond = new Uint8Array(N * N);
+    for (let d = 0; d < far; d++) { const next = []; for (const i of ring) for (const q of NBR[i]) if (!w[q] && !seen[q]) { seen[q] = 1; next.push(q); if (!LANDN.on) { this.wall[q] = newWall() + (d ? ri(0, d) : 0); continue; }
+      const x = cx(q), z = cz(q), lake = fbm(x * .07, z * .07, sd + 3); if (d && lake < .4) { this.pond[q] = 1; continue; } if (!d && lake < .36) { this.pond[q] = 1; continue; }
+      const m = fbm(x * .11, z * .11, sd + 5); this.wall[q] = d ? clamp(Math.round(2 + (m - .32) * 9 + Math.min(d, 5) * .55), 1, 9) : 2 + (m > .5 ? 1 : 0); } ring = next; }
+    if (LANDN.on) this.raise(w, seen);
   }
+  shape(w) { const sd = this.sd = R() * 900; w.fill(0); const put = (x, z, r) => { for (let b = Math.max(1, Math.floor((z - r * 1.6 + HZ) / ROW)); b <= Math.min(N - 2, Math.ceil((z + r * 1.6 + HZ) / ROW)); b++) for (let a = Math.max(1, Math.floor((x - r * 1.6 + HX) / CELL) - 1); a <= Math.min(N - 2, Math.ceil((x + r * 1.6 + HX) / CELL)); a++) { const i = b * N + a, X = cx(i), Z = cz(i), k = .62 + fbm(X * .16, Z * .16, sd) * .95; if (Math.hypot(X - x, Z - z) < r * k) w[i] = 1; } };
+    this.rooms.forEach((r, i) => { put(r.x, r.z, Math.max(r.w * CELL, r.h * ROW) * .6); if (i) { const p = this.rooms[i - 1], L = Math.hypot(r.x - p.x, r.z - p.z), nx = -(r.z - p.z) / L, nz = (r.x - p.x) / L, n = Math.ceil(L / 1); for (let k = 0; k <= n; k++) { const t = k / n, o = (fbm(t * 2.6 + i * 7, 3, sd + 2) - .5) * 17 * Math.sin(t * Math.PI); put(p.x + (r.x - p.x) * t + nx * o, p.z + (r.z - p.z) * t + nz * o, 2.5 + fbm(t * 4, i * 5, sd + 4) * 1.9); } } });
+    const c0 = this.rooms[0].cb * N + this.rooms[0].ca, seen = new Uint8Array(N * N), q = [c0]; seen[c0] = 1; for (let i = 0; i < q.length; i++) for (const e of NBR[q[i]]) if (w[e] && !seen[e]) { seen[e] = 1; q.push(e); } for (let i = 0; i < N * N; i++) if (!seen[i]) w[i] = 0; }
+  raise(w, near) { const H = this.hgt = new Int8Array(N * N), sd = this.sd; for (let i = 0; i < N * N; i++) { if (!w[i] && !near[i]) continue; const x = cx(i), z = cz(i); H[i] = clamp(Math.round((fbm(x * .055, z * .055, sd + 8) - .28) * 20), 0, 11); }
+    { const D = new Int16Array(N * N).fill(99), q = []; for (let i = 0; i < N * N; i++) if (this.pond[i]) { D[i] = 0; q.push(i); } for (let i = 0; i < q.length; i++) for (const e of NBR[q[i]]) if (D[e] > D[q[i]] + 1) { D[e] = D[q[i]] + 1; q.push(e); } for (let i = 0; i < N * N; i++) H[i] = this.pond[i] ? 0 : Math.min(H[i], Math.round((D[i] - 1) * .9)); }
+    for (let k = 0; k < 9; k++) for (let i = 0; i < N * N; i++) if (w[i]) for (const e of NBR[i]) if (w[e] && H[i] > H[e] + 1) H[i] = H[e] + 1; // never more than one small step at a time on foot
+    this.tone = new Float32Array(N * N); this.wood = new Float32Array(N * N); for (let i = 0; i < N * N; i++) { if (!w[i] && !near[i]) continue; this.wood[i] = fbm(cx(i) * .1, cz(i) * .1, sd + 13); this.tone[i] = NBR[i].some(e => this.pond[e]) ? 1 : NBR[i].some(e => NBR[e].some(q => this.pond[q])) ? .4 : 0; } }
   spot(r, m = 1) { for (let k = 0; k < 20; k++) { const x = cx(r.a) + rnd(m - 1, (r.w - 1) * CELL - m + 1), z = cz(r.b * N) + rnd(m - 1, (r.h - 1) * ROW - m + 1); if (this.open(x, z)) return { x, z }; } return { x: r.x, z: r.z }; }
   populate() {
     const L = this.lvl, last = this.rooms.length - 1;
@@ -651,7 +665,8 @@ class World {
     for (let b = Math.max(0, Z - n); b <= Math.min(N - 1, Z + n); b++) for (let a = Math.max(0, C - n); a <= Math.min(N - 1, C + n); a++) was.set(b * N + a, this.dent[b * N + a]);
     this.chip(x, z, r, 3); for (const p of [...this.props]) if (Math.hypot(p.x - x, p.z - z) < r) { p.hp = Math.min(p.hp, 1); this.crack(p, { x, z }); }
     for (const [i, d0] of was) { if (!this.walk[i]) continue; const d = Math.hypot(cx(i) - x, cz(i) - z) / r, to = d < .5 ? 2 : d < .95 ? 1 : 0, v = Math.min(DEEP, Math.max(d0 + (d < .35 && d0 ? 1 : 0), to)); if (v !== this.dent[i]) { this.dent[i] = v; this.ev('dent', { i }); } } }
-  depth(x, z) { const c = cellAt(x, z); return c < 0 ? 0 : this.dent[c] * SINK; }
+  depth(x, z) { const c = cellAt(x, z); return c < 0 ? 0 : (this.dent[c] - (this.hgt ? this.hgt[c] : 0)) * SINK; }
+  footing(x, z) { if (!this.hgt) return this.depth(x, z); const q = .62; return (this.depth(x, z) * 2 + this.depth(x + q, z) + this.depth(x - q, z) + this.depth(x, z + q) + this.depth(x, z - q)) / 6; }
   crack(p, from) {
     if (p.hp <= 0) return; p.hp--; p.hitT = .15; this.quiet = 0; if (p.hp > 0) return this.ev('chip', { x: p.x, z: p.z, kind: p.kind });
     this.props.splice(this.props.indexOf(p), 1); this.ev('smash', { x: p.x, z: p.z, kind: p.kind, fx: from.x, fz: from.z });

@@ -283,9 +283,10 @@ function adopt(g) { G = reweigh(tidyAll(g)); RUNS.clear(); HUB.hs.length = 0; fo
 function goAway(sec) { quietly = true; const s = catchUp(sec); quietly = false; if (s.maps || s.items) { const m = Math.round(s.sec / 60); toast(`While you were away${sec > AWAY_MAX ? ' (1 hour is the most that counts)' : m > 1 ? ` for ${m} minutes` : ''}: ${s.maps} maps, ${s.items} items, ${s.orbs} orbs, ${fmt(s.gold)} gold`); } }
 
 /* ---- main loop ---- */
-let last = 0, acc = 0, slow = 0;
+let last = 0, acc = 0, slow = 0, due = 0; const FRAME = 1000 / 60;
 function loop(t) {
-  requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; if (raw > 20) goAway(raw); const dt = Math.min(raw, .1); acc += dt * (G.speed || 1) * (U.v === 'world' ? VIEW.takeFreeze(dt) : 1); let n = 0; const vis = U.v === 'world' ? scene() : null;
+  requestAnimationFrame(loop); if (t < due - 1.5) return; due = t - due > FRAME * 4 ? t + FRAME : due + FRAME; // never more than 60 pictures a second, on any screen
+  const raw = (t - last) / 1000; last = t; if (raw > 20) goAway(raw); const dt = Math.min(raw, .1); acc += dt * (G.speed || 1) * (U.v === 'world' ? VIEW.takeFreeze(dt) : 1); let n = 0; const vis = U.v === 'world' ? scene() : null;
   while (acc >= 1 / 30 && n++ < 14) { acc -= 1 / 30; if (vis) VIEW.mark(vis); for (const q of [...G.parties]) { tickParty(q, 1 / 30); const w = runOf(q).world; if (w && w !== vis) w.events.length = 0; } HUB.step(1 / 30); if (vis !== HUB) HUB.events.length = 0; } if (n >= 14) acc = 0;
   if (U.v === 'world') { VIEW.pace(raw); VIEW.frame(scene(), dt, null, Math.min(1, acc * 30)); if (haulT > 0 && (haulT -= dt) <= 0) $('#haul').hidden = true; }
   slow += dt; if (slow > .2) { slow = 0; live(); const a = document.activeElement; if (dirtyUI && U.v !== 'tree' && !(a && /INPUT|SELECT/.test(a.tagName))) draw(); else if (dirtyUI && U.v === 'tree') { dirtyUI = false; treeCtl(); } if (Date.now() - G.saved > 8000) save(); if (Date.now() - cloudAt > 45000) saveCloud(); }
