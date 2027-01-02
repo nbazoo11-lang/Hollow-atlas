@@ -28,19 +28,19 @@ const LOOKOF = { shambles: 'warrior', bastion: 'knight', choir: 'wanderer', kiln
 // sec: seconds between attacks. crit: base critical chance. dps: how much damage a second its base is worth. sp: how far single hits stray from the average.
 // Light weapons are quick, precise and weak per hit, heavy ones the opposite. One-handed weapons can be paired.
 const KITS = {
-  dagger: { ai: 'melee', at: 'di', range: 2.1, sec: .6, crit: 8.5, dps: 1.46, sp: .35, el: 'phys', threat: .9 },
-  rapier: { ai: 'melee', at: 'd', range: 2.4, sec: .72, crit: 7.5, dps: 1.47, sp: .25, el: 'phys', threat: 1 },
-  sword: { ai: 'melee', at: 'sd', range: 2.3, sec: .9, crit: 6, dps: 1.5, sp: .28, el: 'phys', threat: 1.3 },
-  axe: { ai: 'melee', at: 's', range: 2.3, sec: 1.05, crit: 5.5, dps: 1.56, sp: .4, el: 'phys', threat: 1.4 },
-  mace: { ai: 'melee', at: 's', range: 2.3, sec: 1.15, crit: 5, dps: 1.52, sp: .2, el: 'phys', threat: 3.5 },
-  spear: { ai: 'melee', at: 'sd', th: 1, range: 3, sec: 1.15, crit: 6.5, dps: 2.05, sp: .3, el: 'phys', threat: 1 },
-  greatsword: { ai: 'melee', at: 'sd', th: 1, range: 2.8, sec: 1.4, crit: 5, dps: 2.18, sp: .3, el: 'phys', threat: 1.4 },
-  greataxe: { ai: 'melee', at: 's', th: 1, range: 2.6, sec: 1.6, crit: 4.5, dps: 2.28, sp: .45, el: 'phys', threat: 1.5 },
-  hammer: { ai: 'melee', at: 's', th: 1, range: 2.6, sec: 1.8, crit: 4, dps: 2.35, sp: .2, el: 'phys', threat: 2.6 },
-  bow: { ai: 'shot', at: 'd', th: 1, range: 10.5, sec: .95, crit: 6, dps: 1.75, sp: .35, el: 'phys', threat: .9 },
-  wand: { ai: 'shot', at: 'i', cast: 1, range: 8.5, sec: .8, crit: 7, dps: 1.35, sp: .3, el: 'phys', threat: .9 },
-  sceptre: { ai: 'melee', at: 'si', cast: 1, range: 2.3, sec: 1, crit: 5.5, dps: 1.45, sp: .25, el: 'phys', threat: .6 },
-  staff: { ai: 'melee', at: 'i', th: 1, cast: 1, range: 3, sec: 1.25, crit: 6, dps: 1.9, sp: .3, el: 'phys', threat: .9 },
+  dagger: { ai: 'melee', at: 'di', range: 2.1, sec: .6, crit: 8.5, dps: 1.46, sp: .35, el: 'phys' },
+  rapier: { ai: 'melee', at: 'd', range: 2.4, sec: .72, crit: 7.5, dps: 1.47, sp: .25, el: 'phys' },
+  sword: { ai: 'melee', at: 'sd', range: 2.3, sec: .9, crit: 6, dps: 1.5, sp: .28, el: 'phys' },
+  axe: { ai: 'melee', at: 's', range: 2.3, sec: 1.05, crit: 5.5, dps: 1.56, sp: .4, el: 'phys' },
+  mace: { ai: 'melee', at: 's', range: 2.3, sec: 1.15, crit: 5, dps: 1.52, sp: .2, el: 'phys' },
+  spear: { ai: 'melee', at: 'sd', th: 1, range: 3, sec: 1.15, crit: 6.5, dps: 2.05, sp: .3, el: 'phys' },
+  greatsword: { ai: 'melee', at: 'sd', th: 1, range: 2.8, sec: 1.4, crit: 5, dps: 2.18, sp: .3, el: 'phys' },
+  greataxe: { ai: 'melee', at: 's', th: 1, range: 2.6, sec: 1.6, crit: 4.5, dps: 2.28, sp: .45, el: 'phys' },
+  hammer: { ai: 'melee', at: 's', th: 1, range: 2.6, sec: 1.8, crit: 4, dps: 2.35, sp: .2, el: 'phys' },
+  bow: { ai: 'shot', at: 'd', th: 1, range: 10.5, sec: .95, crit: 6, dps: 1.75, sp: .35, el: 'phys' },
+  wand: { ai: 'shot', at: 'i', cast: 1, range: 8.5, sec: .8, crit: 7, dps: 1.35, sp: .3, el: 'phys' },
+  sceptre: { ai: 'melee', at: 'si', cast: 1, range: 2.3, sec: 1, crit: 5.5, dps: 1.45, sp: .25, el: 'phys' },
+  staff: { ai: 'melee', at: 'i', th: 1, cast: 1, range: 3, sec: 1.25, crit: 6, dps: 1.9, sp: .3, el: 'phys' },
 };
 const PAIR = 1.2; // two weapons strike in turn, this much faster
 /* Skill gems. kind: strike (any melee weapon), spell (any weapon) or arrow (bows only).
@@ -88,7 +88,7 @@ function claimQuest(k, gem) { if (questState(k) !== 'ready' || !QUESTS[k].reward
   const bow = i => i && i.slot === 'weapon' && i.wt === 'bow'; if (GEMS[gem].kind === 'arrow' && !G.stash.some(bow) && !G.heroes.some(h => bow(h.gear.weapon))) { const b = makeItem(1, 0, 'bow'); b.tab = 0; G.stash.push(b); it.bow = 1; } // a bow skill comes with something to shoot it with
   return it; }
 function setGem(h, it, gi = it && isAid(it.gem) ? AIDSLOT : 0) { if (!slotOpen(gi) || it && (isAid(it.gem) && gi === 0 || !isAid(it.gem) && [0, AIDSLOT].some(q => q !== gi && h.links && h.links[q] && h.links[q][0] && h.links[q][0].gem === it.gem))) return false; const old = h.links && h.links[gi] && h.links[gi][0] || null; h.links = LINKS.map((n, i) => h.links && h.links[i] || Array(n).fill(null)); if (it) { const i = G.stash.indexOf(it); if (i < 0) return false; G.stash.splice(i, 1); } if (old) { old.tab = 'gems'; G.stash.push(old); } h.links[gi][0] = it || null; refresh(h); return true; }
-const FIST = { ai: 'melee', at: '', range: 2, sec: .9, crit: 5, dps: 1, sp: .2, el: 'phys', threat: 1 };
+const FIST = { ai: 'melee', at: '', range: 2, sec: .9, crit: 5, dps: 1, sp: .2, el: 'phys' };
 const kitOf = h => h.gear.weapon ? KITS[h.gear.weapon.wt] : FIST;
 const SLOTS = ['weapon', 'offhand', 'helm', 'chest', 'gloves', 'boots', 'ring', 'ring2', 'amulet'], SLOTN = { weapon: 'Weapon', offhand: 'Off hand', helm: 'Helmet', chest: 'Body armour', gloves: 'Gloves', boots: 'Boots', ring: 'Ring', ring2: 'Second ring', amulet: 'Amulet' };
 const TYPES = [...Object.keys(KITS), 'shield', 'quiver', 'tome', 'helm', 'chest', 'gloves', 'boots', 'ring', 'amulet'];
@@ -159,7 +159,6 @@ const AFF = {
   loh: ['s', 'Recovery', 'of thirst,of hunger,of feasting', '+# life on hit', 5, 79, 1, 11, 'hit:1 cast:.8 gloves:.7 jew:.6'],
   lok: ['s', 'Recovery', 'of the crow,of the jackal,of the reaper', '+# life on kill', 5, 76, 1, 25, 'wpn:1 quiver:.7 gloves:.7 ring:.6'],
   mreg: ['s', 'Mana', 'of the brook,of the river,of the tide', '+# mana regained per second', 5, 78, 1, 12, 'cast:1 tome:1 helm:.7 jew:.7'],
-  threat: ['s', 'Group', 'of defiance,of provocation,of the vanguard', '#% more likely to be attacked (protects allies)', 4, 74, 10, 80, 'shield:1 mace:1 hammer:1 chest:.7 helm:.6'],
   heal: ['s', 'Group', 'of balm,of mercy,of salvation', '#% stronger healing from every source', 6, 82, 6, 60, 'sceptre:1.3 tome:1 helm:.6 amulet:.8'],
   aDmg: ['s', 'Group', 'of the drum,of the banner,of the warlord', 'You and allies deal #% more damage', 5, 85, 1, 10, 'sceptre:1 shield:.6 amulet:.6'],
   aLess: ['s', 'Group', 'of shelter,of guardians,of the aegis', 'You and allies take #% less damage', 4, 85, 1, 6, 'shield:1 sceptre:.8 chest:.6'],
@@ -181,14 +180,14 @@ const MAFF = { // the last number, where there is one, says how much more loot a
   mign: ['p', 'Singeing,Kindling,Immolating', 'Monster hits have #% chance to ignite', 5, 80, 10, 60], mpois: ['p', 'Venomous,Toxic,Virulent', 'Monster hits have #% chance to poison', 5, 82, 10, 60], mbld: ['p', 'Barbed,Rending,Flaying', 'Monster hits have #% chance to cause bleeding', 5, 78, 10, 60], mground: ['p', 'Scorched,Smoking,Volcanic', 'Patches of burning ground in every room: #', 4, 84, 1, 4],
   mrec: ['s', 'of steadiness,of resolve,of the juggernaut', 'Monsters recover #% faster from knockback, slows and freezes', 5, 78, 20, 85, .8], mblk: ['s', 'of shields,of bulwarks,of the phalanx', 'Monsters have #% chance to block', 5, 86, 5, 30], mavoid: ['s', 'of cleansing,of purity,of the untouched', 'Monsters have #% chance to avoid ailments', 5, 76, 20, 90, .8], mcritr: ['s', 'of toughness,of fortitude,of the unbroken', 'Monsters take #% less extra damage from critical hits', 5, 80, 15, 70, .8], mregen: ['s', 'of renewal,of regrowth,of the hydra', 'Monsters regain #% of their life every second', 3, 78, 1, 3],
   hcap: ['s', 'of thin skin,of brittleness,of shattering', 'Heroes have -#% maximum resistances', 5, 90, 2, 14, 1.3], hdef: ['s', 'of rust,of corrosion,of decay', 'Heroes have #% less armour, evasion and chance to block', 5, 84, 8, 45], hsteal: ['s', 'of congealment,of dry veins,of the bloodless', 'Heroes gain #% less life from leech, hits and kills', 5, 80, 20, 90], harea: ['s', 'of confinement,of narrow halls,of the cage', 'Hero skills have #% less area', 4, 74, 8, 30, .8], hslow: ['s', 'of lethargy,of heavy limbs,of stopped clocks', 'Heroes attack, cast and recover skills #% slower', 5, 88, 5, 28], hmana: ['s', 'of fog,of silence,of the empty mind', 'Heroes regain #% less mana', 5, 78, 12, 70, .8],
-  mdmg: ['p', 'Menacing,Savage,Merciless', '#% increased monster damage', 6, 92, 10, 90], mfire: ['p', 'Smouldering,Blazing,Hellforged', 'Monsters deal #% of their damage as extra fire', 6, 88, 8, 75], mcold: ['p', 'Chilling,Freezing,Polar', 'Monsters deal #% of their damage as extra cold', 6, 88, 8, 75], mlight: ['p', 'Charged,Surging,Tempestuous', 'Monsters deal #% of their damage as extra lightning', 6, 88, 8, 75], mchaos: ['p', 'Corrupted,Blighted,Abyssal', 'Monsters deal #% of their damage as extra chaos', 6, 90, 8, 70],
-  mspd: ['p', 'Restless,Hasty,Frenzied', 'Monsters move and attack #% faster', 5, 85, 6, 40], mcrit: ['p', 'Deadly,Lethal,Executing', 'Monsters have #% chance to land critical hits for double damage', 5, 86, 5, 35],
-  mlife: ['s', 'of vigour,of endurance,of immortals', '#% more monster life', 6, 92, 12, 110], mcount: ['s', 'of crowds,of swarms,of legions', '#% more monsters', 5, 88, 10, 60], mless: ['s', 'of hide,of scales,of adamant', 'Monsters take #% less damage', 5, 88, 5, 36], mres: ['s', 'of wards,of insulation,of nullity', 'Monsters resist #% of elemental and chaos damage', 5, 84, 8, 45], mrare: ['s', 'of nobles,of champions,of tyrants', '#% more magic and rare monsters', 5, 80, 25, 160], mboss: ['s', 'of the warlord,of the overlord,of the dread king', 'The boss has #% more life and damage', 5, 90, 15, 110], hreg: ['s', 'of thirst,of drought,of desolation', 'Heroes regain #% less life', 5, 82, 10, 70], hres: ['s', 'of exposure,of frailty,of ruin', 'Heroes have #% lower resistances', 5, 90, 5, 40],
+  mdmg: ['p', 'Menacing,Savage,Merciless', '#% increased monster damage', 6, 86, 5, 200], mfire: ['p', 'Smouldering,Blazing,Hellforged', 'Monsters deal #% of their damage as extra fire', 6, 86, 5, 100], mcold: ['p', 'Chilling,Freezing,Polar', 'Monsters deal #% of their damage as extra cold', 6, 86, 5, 100], mlight: ['p', 'Charged,Surging,Tempestuous', 'Monsters deal #% of their damage as extra lightning', 6, 86, 5, 100], mchaos: ['p', 'Corrupted,Blighted,Abyssal', 'Monsters deal #% of their damage as extra chaos', 6, 86, 5, 90],
+  mspd: ['p', 'Restless,Hasty,Frenzied', 'Monsters move and attack #% faster', 5, 85, 4, 45], mcrit: ['p', 'Deadly,Lethal,Executing', 'Monsters have #% chance to land critical hits for double damage', 5, 86, 3, 40],
+  mlife: ['s', 'of vigour,of endurance,of immortals', '#% more monster life', 6, 86, 5, 200], mcount: ['s', 'of crowds,of swarms,of legions', '#% more monsters', 5, 86, 6, 80], mless: ['s', 'of hide,of scales,of adamant', 'Monsters take #% less damage', 5, 88, 5, 36], mres: ['s', 'of wards,of insulation,of nullity', 'Monsters resist #% of elemental and chaos damage', 5, 84, 8, 45], mrare: ['s', 'of nobles,of champions,of tyrants', '#% more magic and rare monsters', 5, 80, 25, 160], mboss: ['s', 'of the warlord,of the overlord,of the dread king', 'The boss has #% more life and damage', 5, 86, 8, 200], hreg: ['s', 'of thirst,of drought,of desolation', 'Heroes regain #% less life', 5, 82, 10, 70], hres: ['s', 'of exposure,of frailty,of ruin', 'Heroes have #% lower resistances', 5, 86, 4, 50],
 };
 const MAPFIX = {}; for (const k in MAFF) { const [kd, n, t, T, top, lo, hi, W] = MAFF[k], q = Math.pow(hi / lo, 1 / T), rows = []; let prev = lo - 1; for (let i = 0; i < T; i++) { const a = Math.max(prev + 1, Math.round(lo * Math.pow(q, i))), b = i === T - 1 ? hi : Math.max(a, Math.round(lo * Math.pow(q, i + 1)) - 1); prev = b; rows.unshift({ t: T - i, lvl: Math.round(1 + (top - 1) * i / (T - 1)), lo: a, hi: b }); } MAPFIX[k] = { p: kd === 'p' ? 1 : 0, g: 'Map', n: n.split(','), t, T, W: W || 1, on: { map: rows } }; }
 const maxAff = it => it.slot === 'map' && it.r === 2 ? 8 : RARITY[it.r].max; // rare maps hold up to eight: four prefixes and four suffixes
 const tableOf = it => it.slot === 'map' ? MAPFIX : AFFIX, fixOf = (it, k) => tableOf(it)[k];
-const mapBonus = m => { let q = 0; for (const a of m.aff) { const F = MAPFIX[a.k]; q += F.W * (5 + 15 * (F.T - a.t) / (F.T - 1)); } return { quant: Math.round(q * (1 + (m.q || 0) / 40)), find: Math.round(q * .7 * (1 + (m.q || 0) / 40)) }; }; // extra loot for the danger
+const mapBonus = m => { let q = 0; for (const a of m.aff) { const F = MAPFIX[a.k]; q += F.W * (10 + 30 * (F.T - a.t) / (F.T - 1)); } return { quant: Math.round(q * (1 + (m.q || 0) / 40)), find: Math.round(q * .7 * (1 + (m.q || 0) / 40)) }; }; // extra loot for the danger: more of everything that drops, and better rarity
 const GEARQ = .7; // how much gear drops, against the original amount. Maps, gems, orbs and materials are not touched by it
 const ORBS = {
   kindle: { n: 'Kindling orb', d: 'Turns a common item magic', rk: 0, w: 39, ok: i => i.r === 0 },
@@ -246,7 +245,7 @@ function rollAffix(it) { // up to half the affixes may be prefixes, half suffixe
   const pool = Object.keys(tableOf(it)).filter(k => affixAllowed(k, it) && !it.aff.some(a => a.k === k) && (fixOf(it, k).p ? pre < half : suf < half));
   if (!pool.length) return false;
   const k = weighted(pool.map(k => [k, RESK.has(k) ? 2 : 1])), open = rowsFor(k, typeOf(it)).filter(r => r.lvl <= it.lvl); // item level decides which tiers can roll
-  const row = weighted(open.map((r, i) => [r, [10, 18, 24, 20, 14, 8, 5][i]]));
+  const row = it.slot === 'map' ? weighted(open.slice(0, 2).map((r, i) => [r, [60, 40][i]])) : weighted(open.map((r, i) => [r, [10, 18, 24, 20, 14, 8, 5][i]])); // a map always rolls near the top of what its tier allows, so high maps are never harmless
   it.aff.push({ k, t: row.t, v: Math.max(1, ri(row.lo, row.hi)) });
   return true;
 }
@@ -280,7 +279,7 @@ function rollRarity(find = 0, bonus = 0) {
   const f = 1 + find / 100 + bonus;
   return weighted([[0, 64], [1, 28 * f], [2, 6 * f]]);
 }
-function baseStats(it) { if (it.slot === 'gem') return []; if (it.slot === 'map') { const b = mapBonus(it); return b.quant ? [{ v: b.quant, t: '% more items' }, { v: b.find, t: '% better item rarity' }] : []; } // what an item gives before affixes
+function baseStats(it) { if (it.slot === 'gem') return []; if (it.slot === 'map') { const b = mapBonus(it); return b.quant ? [{ v: b.quant, t: '% more loot' }, { v: b.find, t: '% better item rarity' }] : []; } // what an item gives before affixes
   const q = (1 + it.q / 100) * it.roll, l = it.lvl, B = (k, v, t) => ({ k, v: Math.max(1, Math.round(v * q)), t });
   if (it.slot === 'weapon') return [];
   if (it.slot === 'ring') return [B('life', 6 + l * .7, 'maximum life')];
@@ -373,7 +372,7 @@ function calcHand(h, hand) {
     fire: s.fire + s.ares, cold: s.cold + s.ares, lightning: s.light + s.ares, chaos: s.chaos, /* before the map's penalty and the cap, see resIn */ less: Math.min(40, s.less), taken: 1 + s.mTaken / 100,
     move: c.move * (1 + s.move / 100), area: 1 + s.area / 100, cdr: 1 + s.cdr / 100, leech: s.leech, lok: s.lok, loh: s.loh, find: s.find, quant: s.quant, goldf: s.goldf, xpg: s.xpg,
     ign: s.ign, bleed: s.bleed, poison: s.poison, shock: s.shock, freeze: s.freeze + (s.chill ? 100 : 0), ail: 1 + s.ail / 100, lone: s.lone,
-    threat: K.threat * (1 + s.threat / 100) * (1 + s.mThreat / 100), heal: 1 + s.heal / 100, aDmg: s.aDmg * au, aReg: s.aReg * au, aLess: s.aLess * au, aLife: s.aLife * au, aDef: s.aDef * au, aRes: s.aRes * au, aSpd: s.aSpd * au, aCrit: s.aCrit * au, aMana: s.aMana * au, buffs: au, proj: s.proj, evade: Math.min(DODGE.cap, dodgeOf(ev, h.lvl) + s.evade), rollq: 1 + s.rollq / 100,
+    heal: 1 + s.heal / 100, aDmg: s.aDmg * au, aReg: s.aReg * au, aLess: s.aLess * au, aLife: s.aLife * au, aDef: s.aDef * au, aRes: s.aRes * au, aSpd: s.aSpd * au, aCrit: s.aCrit * au, aMana: s.aMana * au, buffs: au, proj: s.proj, evade: Math.min(DODGE.cap, dodgeOf(ev, h.lvl) + s.evade), rollq: 1 + s.rollq / 100,
   };
   o.gem = mainGem(h) ? mainGem(h).gem : ''; o.sks = [];
   for (const gem of [mainGem(h), h.guest || slotOpen(AIDSLOT) ? secondGem(h) : null]) { const gd = gem && GEMS[gem.gem]; if (!gd || gd.kind === 'aid' || !gemWorks(gd, K, h)) continue;
@@ -422,6 +421,12 @@ const ROLES = { tank: { n: 'Tank', d: 'Leads the way, and every few seconds taun
 const BLOCK_TOP = 75, haste = h => (h.buff > 0 ? 1.2 : 1) * (h.rage > 0 ? 1 + h.rageP : 1); // Bulwark may lift block above its usual cap, up to BLOCK_TOP
 const TAUNT = { every: 5, last: 3, r: 8 }, DPS = { speed: 1.15, dot: 1.25 }, SHIELD = { rate: .05, max: .15, fade: .35 }; // SHIELD: share of the ally's life for each second of attacking, the most it can hold, and how much of it is lost every second
 // How much tougher monsters get for a group. Tuned so that two or three heroes with the right roles and builds clear about as often as one alone, for more and better loot
+// How hard each stretch of the climb is, against the plain growth of monsters with tier: [tier, monster life, monster damage, extra damage against a full group].
+// Gentle while people learn the game, entry level endgame from 50 to 75, farming around 83 to 88, and a wall from 90 to 100 that only the best gear gets through
+const CLIMB = [[1, 1, 1, 1], [8, .9, .85, 1], [30, .85, .72, 1], [45, .85, .72, 1.05], [60, .9, .68, 1.15], [75, .95, .6, 1.45], [85, 1, .6, 1.8], [90, 1.08, .72, 2], [95, 1.18, .92, 2.3], [100, 1.3, 1.15, 2.7]];
+const climb = t => { let i = 1; while (i < CLIMB.length - 1 && CLIMB[i][0] < t) i++; const a = CLIMB[i - 1], b = CLIMB[i], f = clamp((t - a[0]) / (b[0] - a[0]), 0, 1); return [1, 2, 3].map(k => a[k] + (b[k] - a[k]) * f); };
+// Plain maps pay less and less from tier 45 on. The loot of the endgame is in magic and rare maps
+const PLAIN = { from: 45, to: 83, loot: .6 }, plainLoot = t => 1 - (1 - PLAIN.loot) * clamp((t - PLAIN.from) / (PLAIN.to - PLAIN.from), 0, 1);
 const groupScale = n => ({ life: [1, 2.5, 4.8][n - 1] || 2 ** (n - 1), dmg: [1, 2.05, 3.45][n - 1] || 1.6 ** (n - 1), loot: 1.6 ** (n - 1), find: 1.3 ** (n - 1) });
 function rollHit(parts, sps) { let a = 0, b = 0; for (const e in parts) if (parts[e] > 0) { a += parts[e]; b += parts[e] * rnd(1 - sps[e], 1 + sps[e]); } return a ? b / a : 1; } // every kind of damage in a hit rolls its own range
 function hitRange(q, k = 1) { let lo = 0, hi = 0; for (const e in q.parts) { lo += q.parts[e] * (1 - q.sps[e]); hi += q.parts[e] * (1 + q.sps[e]); } return [Math.max(1, lo * k), Math.max(2, hi * k)]; }
@@ -431,7 +436,7 @@ class World {
     const tier = map.tier, biome = BIOMES[map.area], mod = {}; for (const k in MAPFIX) mod[k] = 0; for (const a of map.aff) mod[a.k] += a.v; const bonus = mapBonus(map);
     const heroes = party.members.map(heroOf).filter(Boolean).map(h => h.guest ? scaleHero(h, map.tier) : h), n = heroes.length;
     Object.assign(this, { party, map, mod, bonus, size: n, tier, lvl: mlvl(tier), biome, t: 0, events: [], mons: [], props: [], projs: [], zones: [], bag: emptyBag(), done: false, dead: false, xp: 0, kills: 0, id: uid(), low: 1, quiet: 0, fields: new Map(), fT: 0 });
-    const gs = groupScale(n); this.sLife = gs.life; this.sDmg = gs.dmg; this.sLoot = gs.loot; this.sFind = gs.find;
+    const gs = groupScale(n); const cl = climb(this.tier); this.sLife = gs.life * cl[0]; this.sDmg = gs.dmg * cl[1] * (1 + (cl[2] - 1) * (n - 1) / 2); this.sLoot = gs.loot * (map.aff.length ? 1 + bonus.quant / 100 : plainLoot(this.tier)); this.sFind = gs.find;
     this.layout(); this.populate(); const S = groupStats(heroes), r = this.rooms[0];
     this.hs = heroes.map((h, i) => ({ id: h.id, hero: h, cls: h.cls, S: S[i], x: r.x + (n > 1 ? Math.cos(i * 6.28 / n) * 1.3 : 0), z: r.z + (n > 1 ? Math.sin(i * 6.28 / n) * 1.3 : 0), life: S[i].life, ward: S[i].ward, wardT: 0, mana: S[i].mana, face: 0, cd: [0, 1, 3], swing: 0, whirl: 0, whT: 0, slow: 0, roll: 0, rollCd: 0, leap: null, moving: false, anim: 0, castT: 0, buff: 0, guard: 0, down: false, up: 0, portals: PORTALS })); for (const h of this.hs) { h.role = n > 1 && ROLES[h.hero.role] ? h.hero.role : ''; h.shield = 0; h.shT = 0; h.tauntCd = 1; h.discT = 0; h.bul = 0; h.bulP = 0; h.rage = 0; h.rageP = 0; h.skCd = [0, 0]; h.lastSk = 1; h.aidCd = 1.5; h.aid = h.hero.guest || slotOpen(AIDSLOT) ? aidGem(h.hero) : null; if (h.role === 'dps') for (const S of new Set([h.S, h.S.alt].filter(Boolean))) { S.aps *= DPS.speed; for (const k of S.sks) k.aps *= DPS.speed; S.ail *= DPS.dot; } this.curse(h); } this.tank = this.hs.find(h => h.role === 'tank') || null;
   }
@@ -499,7 +504,7 @@ class World {
   heroTo(h, g, sp) { if (dist(h, g) < 14 && this.los(h, g)) { const px = h.x, pz = h.z; this.step1(h, g.x - px, g.z - pz, sp); h.jam = (g.x - px) ** 2 + (g.z - pz) ** 2 - (g.x - h.x) ** 2 - (g.z - h.z) ** 2 < .0001 ? 12 : (h.jam || 0) - 1; if (h.jam < 1) return; h.x = px; h.z = pz; } this.follow(h, this.toField(cellAt(g.x, g.z)), sp); }
 
   step(dt) {
-    if (this.done || this.dead) return; this.t += dt; if (this.t > 900) { this.dead = true; return; }
+    if (this.done || this.dead) return; this.t += dt; if (this.t > 1500) { this.dead = true; return; }
     if ((this.quiet += dt) > 25) { const g = this.mons[0], r = this.rooms[g ? g.room : this.rooms.length - 1]; for (const h of this.hs) { h.x = r.x; h.z = r.z; } r.seen = true; this.quiet = 10; this.stuckN = (this.stuckN || 0) + 1; if (g) { g.x = r.x + 1; g.z = r.z; g.aggro = true; } if (this.stuckN > 1) { this.props = []; for (const q of this.rooms) q.seen = true; } if (this.stuckN > 5) this.dead = true; } // safety net if nobody makes progress
     const up = this.alive(); this.pace = up.length ? Math.min(...up.map(h => h.S.move)) : 5;
     for (const h of this.hs) {
@@ -648,7 +653,7 @@ class World {
     if (R() < .004 * GEARQ) this.dropItem(p, 0); if (R() < .006) this.dropOrb(p); if (R() < .3) this.dropGold(p, 1);
     if (R() < .35) this.dropMat(p, { barrel: 'hide', crate: 'iron', urn: 'dust', tree: 'hide', house: 'iron', wtower: 'iron', tower: 'iron', crystal: 'dust' }[p.kind]);
   }
-  luck(k) { const v = this.best(k) + this.bonus[k]; return k === 'find' ? ((1 + v / 100) * this.sFind - 1) * 100 : v; }
+  luck(k) { const v = this.best(k) + (k === 'quant' ? 0 : this.bonus[k]); return k === 'find' ? ((1 + v / 100) * this.sFind - 1) * 100 : v; }
   times(x, f) { x *= (1 + this.luck('quant') / 100) * this.sLoot; for (let n = Math.floor(x + R()); n > 0; n--) f(); }
   best(k) { return Math.max(...this.hs.map(h => h.S[k])); } // the group uses its best plunder stat
   kill(m, by) {
@@ -673,7 +678,7 @@ class World {
     for (const [k, n, v, top] of HEROAIL) if (M[k] && R() * 100 < M[k]) { const o = (h.ails || (h.ails = {}))[n] || (h.ails[n] = { d: 0, t: 0 }); if (o.t <= 0) o.d = 0; o.d = top ? Math.min(o.d + d * v, d * top) : Math.max(o.d, d * v); o.t = 4; }
     if (M.mstun && !(h.stunCd > 0) && R() * 100 < M.mstun) { h.stunT = .6; h.stunCd = 2.5; h.whirl = 0; this.ev('miss', { x: h.x, z: h.z, n: 'stunned' }); } this.ev('hurt', { x: h.x, z: h.z, d });
   }
-  target(m, up) { if (m.taunt && (m.tauntT > 0) && !m.taunt.down) return m.taunt; let b = null, s = 1e9; for (const h of up) { const q = (dist(m, h) + 2) / Math.sqrt(h.S.threat); if (q < s) { s = q; b = h; } } return b; }
+  target(m, up) { if (m.taunt && (m.tauntT > 0) && !m.taunt.down) return m.taunt; let b = null, s = 1e9; for (const h of up) { const q = dist(m, h); if (q < s) { s = q; b = h; } } return b; }
   monsters(dt) {
     const up = this.alive(); if (!up.length) return; this.fT -= dt; const fresh = this.fT <= 0; if (fresh) this.fT = .4;
     for (const m of [...this.mons]) {
@@ -757,6 +762,9 @@ function goHome(h) { leaveParty(h); }
 function launch(ids, o) { // the map device: who goes, which map, and what to do afterwards
   for (const id of ids) leaveParty(heroOf(id)); const p = makeParty(ids.slice(0, GROUP_MAX)); p.next = o.next || 'gray'; p.orders = o.orders || 'full'; p.free = { tier: clamp(o.tier || 1, 1, topFree()), area: o.area || 0 }; if (o.map) p.map = takeMap(o.map); G.parties.push(p); runOf(p).t = 3; return p; }
 function restart(p) { const r = RUNS.get(p.id); if (r) { if (r.phase === 'map') p.map = null; r.phase = 'camp'; r.t = 4; r.world = null; r.fresh = 1; } } // walking out of a map gives it up
+// Affixes the game no longer has are taken off anything that still carries them: saves, auctions, borrowed heroes
+const tidy = it => { if (it && it.aff && it.slot !== 'map' && it.slot !== 'gem') it.aff = it.aff.filter(a => AFFIX[a.k]); return it; };
+const tidyAll = g => { (g.stash || []).forEach(tidy); for (const h of [...(g.heroes || []), ...(g.guests || [])]) Object.values(h.gear || {}).forEach(tidy); if (g.shop && g.shop.list) g.shop.list.forEach(o => tidy(o.item)); return g; };
 // The loot filter: what heroes pick up, by kind and rarity. Anything switched off stays on the ground and is worth nothing. Rare and epic gems are always picked up
 const lootAll = () => ({ gear: [1, 1, 1], map: [1, 1, 1], gem: [1, 1] }), lootKind = it => it.slot === 'map' ? 'map' : it.slot === 'gem' ? 'gem' : 'gear';
 const looted = it => { const L = G.loot && G.loot[lootKind(it)]; return !L || L[it.r] === undefined || !!L[it.r]; };
