@@ -111,6 +111,9 @@ const AFF = {
   fcold: ['p', 'Added damage', 'Chilled,Frosted,Glacial', 'Adds cold damage', 7, 84, 2, 44, 'wpn:2 quiver:1 tome:1 gloves:.7 jew:1'],
   flight: ['p', 'Added damage', 'Humming,Crackling,Thundering', 'Adds lightning damage', 7, 85, 2, 52, 'wpn:2 quiver:1 tome:1 gloves:.7 jew:1'],
   fchaos: ['p', 'Added damage', 'Tainted,Blighted,Abyssal', 'Adds chaos damage', 7, 86, 2, 40, 'wpn:1.8 quiver:.9 tome:.9 gloves:.6 jew:.9'],
+  sfire: ['p', 'Added spell damage', "Kindler's,Pyromancer's,Phoenix", 'Adds fire damage to spells', 7, 84, 1, 74, 'cast:2 tome:1 gloves:.5 jew:.6'],
+  scold: ['p', 'Added spell damage', "Frostcaller's,Cryomancer's,Everwinter", 'Adds cold damage to spells', 7, 84, 1, 74, 'cast:2 tome:1 gloves:.5 jew:.6'],
+  slight: ['p', 'Added spell damage', "Sparkcaller's,Stormcaller's,Tempest", 'Adds lightning damage to spells', 7, 84, 1, 74, 'cast:2 tome:1 gloves:.5 jew:.6'],
   ichaos: ['p', 'Increased damage', 'Murky,Profane,Voidborn', '#% increased chaos damage', 7, 85, 8, 78, 'wpn:1.4 off:.7 helm:.4 gloves:.4 jew:.8'],
   iphys: ['p', 'Increased damage', 'Heavy,Brutal,Merciless', '#% increased physical damage', 7, 86, 8, 80, 'hit:1.5 quiver:.8 gloves:.5 jew:.7'],
   ispell: ['p', 'Increased damage', "Apprentice's,Mage's,Archon's", '#% increased spell damage', 7, 86, 8, 80, 'cast:1.5 tome:1 helm:.4 jew:.7'],
@@ -377,11 +380,12 @@ function calcHand(h, hand) {
   o.gem = mainGem(h) ? mainGem(h).gem : ''; o.sks = [];
   for (const gem of [mainGem(h), h.guest || slotOpen(AIDSLOT) ? secondGem(h) : null]) { const gd = gem && GEMS[gem.gem]; if (!gd || gd.kind === 'aid' || !gemWorks(gd, K, h)) continue;
     const more = Math.max(.2, 1 + s.mDmg / 100); let p;
-    if (gd.kind === 'spell') p = { phys: 0, fire: 0, cold: 0, lightning: 0, chaos: 0, [gd.el]: (7 + h.lvl * 1.25) * (1 + h.lvl * .038) * gd.base * (1 + (s.ispell + I10 + inc[gd.el] + s.iall) / 100) * more };
+    if (gd.kind === 'spell') { const own = { fire: s.sfire, cold: s.scold, lightning: s.slight }; own[gd.el] += (7 + h.lvl * 1.25) * (1 + h.lvl * .038); p = { phys: 0, fire: 0, cold: 0, lightning: 0, chaos: 0 }; // the gem and the hero's level, plus what gear adds to spells. Nothing from the weapon's own damage or from damage added to attacks
+      for (const e in own) p[e] = own[e] * gd.base * (1 + (s.ispell + I10 + inc[e] + s.iall) / 100) * more; }
     else { const lvl = h.lvl * .02, mv = raw.phys * gd.conv; p = Object.assign({}, parts); p.phys = parts.phys * (1 - gd.conv); p[gd.el] += mv * (1 + (inc.phys + inc[gd.el] + all) / 100 + lvl) * more; } // converted damage is helped by increases to both what it was and what it became
     { const gp = gemPower(gem); for (const e in p) p[e] *= gp; }
     let sum = 0; for (const e in p) sum += p[e]; const sp = gd.kind === 'spell';
-    const ss = Object.assign({}, sps); if (sp) ss[gd.el] = SPREAD[gd.el] * .8; else { const own = parts[gd.el], got = p[gd.el] - own; if (p[gd.el] > 0) ss[gd.el] = (own * sps[gd.el] + got * sps.phys) / p[gd.el]; }
+    const ss = Object.assign({}, sps); if (sp) for (const e of ['fire', 'cold', 'lightning']) ss[e] = SPREAD[e] * .8; else { const own = parts[gd.el], got = p[gd.el] - own; if (p[gd.el] > 0) ss[gd.el] = (own * sps[gd.el] + got * sps.phys) / p[gd.el]; }
     o.sks.push({ i: o.sks.length, id: gem.gem, g: gd, parts: p, sps: ss, hit: sum, ele: sum ? 1 - p.phys / sum : 0, el: gd.el, grow: 1 + (gd.grow || 0) * ((gem.lvl || 1) - 1), mp: +(gemCost(h) * (sp ? 1 : K.sec / .8) * (gd.cost || 1)).toFixed(1), range: gd.range || K.range, aps: sp ? gd.aps * Math.max(.4, 1 + s.cspd / 100) : o.aps * (gd.spd || 1), crit: sp ? clamp((5 + (gd.crit || 0)) * (1 + (s.crit + D10) / 100), 0, 80) : o.crit, cmul: o.cmul + (gd.cmul || 0) }); }
   o.sk = o.sks[0] || null;
   o.regen = (1 + o.life * (.012 + s.rgp / 100) + s.regen) * o.heal; o.leech *= o.heal; o.lok *= o.heal; o.loh *= o.heal; o.aReg *= o.heal; finish(o, h, s); return o;
