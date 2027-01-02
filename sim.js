@@ -68,13 +68,14 @@ const slotOpen = i => i === 0 || i === AIDSLOT && questState('roles') === 'claim
 const aidPct = (it, buffs = 1) => Math.min(GEMS[it.gem].cap, GEMS[it.gem].pct * (1 + (gemPower(it) - 1) * .4) * buffs);
 // Gems drop in four rarities and grow from level 1 to 20 while a hero uses them. A better rarity is the same skill with better numbers:
 // it starts a little stronger (GEMDMG) and gains more with every level (GEMLV). Rare and epic hardly ever drop: see GEMDROP
-const GEMR = ['Common', 'Magic', 'Rare', 'Epic'], GEMDMG = [1, 1.03, 1.06, 1.1], GEMLV = [.08, .09, .1, .12], GEMMAX = 20, GEMQ = .7, GEMDROP = [[0, 74.934], [1, 25], [2, .06 / GEMQ], [3, .006 / GEMQ]]; // GEMQ thins out common and magic gems only: rare and epic drop as often as before
+const GEMR = ['Common', 'Uncommon', 'Rare', 'Epic'], GEMDMG = [1, 1.03, 1.06, 1.1], GEMLV = [.08, .09, .1, .12], GEMMAX = 20, GEMXP = [1, 1.75, 3, 5], GEMQ = .7, GEMDROP = [[0, 74.934], [1, 25], [2, .06 / GEMQ], [3, .006 / GEMQ]]; // GEMQ thins out common and magic gems only: rare and epic drop as often as before
 const gemLvMul = (l, r = 0) => 1 + GEMLV[r] * (clamp(l || 1, 1, GEMMAX) - 1), gemPower = it => GEMDMG[it.r || 0] * gemLvMul(it.lvl, it.r || 0);
 // A gem worn from the start is level 10 when its hero is about 42 and level 20 when they are about 88
 const gemHeroLv = g => 1 + (g - 1) * 4.6, gemLevelFor = heroLv => clamp(Math.floor((heroLv - 1) / 4.6) + 1, 1, GEMMAX);
-const gemNeed = g => { let s = 0; const a = gemHeroLv(g), b = gemHeroLv(g + 1); for (let l = Math.floor(a); l < b; l++) s += xpNeed(l) * (Math.min(b, l + 1) - Math.max(a, l)); return Math.round(s); };
+// A better gem is slower to level, by GEMXP. The schedule above is for a common one
+const gemNeed = (g, r = 0) => { let s = 0; const a = gemHeroLv(g), b = gemHeroLv(g + 1); for (let l = Math.floor(a); l < b; l++) s += xpNeed(l) * (Math.min(b, l + 1) - Math.max(a, l)); return Math.round(s * GEMXP[r]); };
 function gemXp(h, x) { for (const it of [mainGem(h), secondGem(h)]) gemXp1(h, it, x); }
-function gemXp1(h, it, x) { if (!it || it.lvl >= GEMMAX) return; it.xp = (it.xp || 0) + x; let up = 0; while (it.lvl < GEMMAX && it.xp >= gemNeed(it.lvl)) { it.xp -= gemNeed(it.lvl); it.lvl++; up++; } if (it.lvl >= GEMMAX) it.xp = 0; if (up) HOOK.gemLevel(h, it); }
+function gemXp1(h, it, x) { if (!it || it.lvl >= GEMMAX) return; it.xp = (it.xp || 0) + x; let up = 0; while (it.lvl < GEMMAX && it.xp >= gemNeed(it.lvl, it.r)) { it.xp -= gemNeed(it.lvl, it.r); it.lvl++; up++; } if (it.lvl >= GEMMAX) it.xp = 0; if (up) HOOK.gemLevel(h, it); }
 const LINKS = [6, 6, 4, 4, 4]; // five skills: two with six sockets, three with four. Support gems for the small sockets come later
 const isMelee = K => K.ai === 'melee';
 const gemWorks = (g, K, h) => g.kind === 'spell' || (g.kind === 'arrow' ? !!h.gear.weapon && h.gear.weapon.wt === 'bow' : isMelee(K));
@@ -658,7 +659,7 @@ class World {
   }
   // Loot is yours the moment it is picked up. The bag only remembers it for the end-of-map summary.
   dropItem(o, bonus) { const it = makeItem(this.lvl + (o.kind === 'boss' ? 2 : 0), rollRarity(this.luck('find'), bonus), R() < .35 ? pick(this.biome.lean) : undefined); if (!looted(it)) return; this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: itemName(it), r: it.r }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
-  dropGem(o) { const it = makeGem(pick(Object.keys(GEMS)), weighted(GEMDROP)); if (!looted(it)) return; this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: itemName(it) + ' gem', r: 'gem', hype: it.r > 1 ? it.r : 0 }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
+  dropGem(o) { const it = makeGem(pick(Object.keys(GEMS)), weighted(GEMDROP)); if (!looted(it)) return; this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: itemName(it) + ' gem', r: 'gem', q: it.r, hype: it.r > 1 ? it.r : 0 }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
   dropMap(o) { const f = this.luck('find') / 100, t = rollMapTier(this.tier), it = makeMap(t, weighted([[0, 60], [1, 30 * (1 + f + t / 40)], [2, 7 * (1 + f + t / 20)]])); if (!looted(it)) return; this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: 'Tier ' + t + ' map', r: 'map' }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
   dropOrb(o) { const k = weighted(Object.keys(ORBS).map(k => [k, ORBS[k].w])); addTo(this.bag.orbs, { [k]: 1 }); addTo(G.orbs, { [k]: 1 }); this.ev('drop', { x: o.x, z: o.z, n: ORBS[k].n, r: 'orb' }); HOOK.loot(this, null); }
   dropMat(o, k) { const n = Math.floor(MATQ[k] * this.sLoot + R()); if (!n) return; addTo(this.bag.mats, { [k]: n }); addTo(G.mats, { [k]: n }); this.ev('drop', { x: o.x, z: o.z, n: n + ' ' + MATS[k].toLowerCase(), r: 'mat' }); HOOK.loot(this, null); }
