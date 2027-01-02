@@ -50,12 +50,12 @@ const PAIR = 1.2; // two weapons strike in turn, this much faster
 const GEMS = {
   molten: { kind: 'strike', n: 'Molten strike', el: 'fire', conv: .6, hit: 1.1, n2: 3, extra: .5, eff: 1.55, d: 'A melee hit that throws molten balls out of whatever it strikes. Each one bursts where it lands.' },
   lightning: { kind: 'strike', n: 'Lightning strike', el: 'lightning', conv: .5, hit: 1.15, n2: 3, extra: .45, eff: 1.35, d: 'A melee hit that sends lightning bolts out of the far side of the target, piercing everything behind it.' },
-  glacial: { kind: 'strike', n: 'Glacial strike', el: 'cold', conv: .5, hit: 1.35, freeze: 30, eff: 1.45, d: 'A heavy melee hit with a chance to freeze solid. Frozen monsters cannot move or attack.' },
-  fireball: { kind: 'spell', n: 'Fireball', el: 'fire', base: 1.35, hit: 1, aps: 1.1, range: 9, boom: 2.1, ign: 25, ground: .3, eff: 1.3, d: 'A ball of fire that explodes where it hits and leaves the ground burning.' },
+  glacial: { kind: 'strike', n: 'Glacial hammer', el: 'cold', conv: .5, hit: 3, freeze: 40, spd: .5, wind: .42, slam: 1.7, grow: .03, extra: .8, cost: 1.6, eff: 3.5, d: 'A slow, crushing blow. The hero winds up, then slams down in an explosion of ice that hits everything around the target and can freeze it solid.' },
+  fireball: { kind: 'spell', n: 'Fireball', el: 'fire', base: 2.75, hit: 1, aps: .62, range: 9, boom: 2.5, big: 1, ign: 15, cost: 1.6, eff: 1.35, d: 'A great slow ball of fire. Where it lands it goes off in a huge explosion that breaks walls and hits everything around it.' },
   frostbolt: { kind: 'spell', n: 'Frost bolt', el: 'cold', base: 2.4, hit: 1, aps: 1.2, range: 9.5, crit: 8, cmul: 50, freeze: 20, eff: 1, d: 'A frozen lance that hits one target hard, with a high chance to land a critical strike.' },
   arc: { kind: 'spell', n: 'Arc', el: 'lightning', base: 1.5, hit: 1, aps: 1.2, range: 8.5, jumps: 4, keep: .9, eff: 1.25, d: 'Lightning that strikes at once and jumps from monster to monster.' },
   lightarrow: { kind: 'arrow', n: 'Lightning arrow', el: 'lightning', conv: 1, hit: 1.1, pierce: 3, boom: 1.9, extra: .3, eff: 1.3, d: 'An arrow of lightning that pierces monsters and bursts around each one it hits.' },
-  burnarrow: { kind: 'arrow', n: 'Burning arrow', el: 'fire', conv: 1, hit: 1.35, boom: 1.8, extra: .4, ign: 35, eff: 1.5, d: 'A flaming arrow that sets off a small fire explosion and can set the target alight.' },
+  burnarrow: { kind: 'arrow', n: 'Burning arrow', el: 'fire', conv: 1, hit: .8, pool: 1.8, burn: .95, last: 4, ign: 25, eff: 1.55, d: 'A flaming arrow that sets the ground alight where it strikes. The hit is light: most of the damage is in the fire it leaves behind.' },
   iceshot: { kind: 'arrow', n: 'Ice shot', el: 'cold', conv: 1, hit: 1.2, cone: 4.5, extra: .55, freeze: 15, slow: 2.5, eff: 1.25, d: 'An arrow of ice that blasts a cone of cold out of the back of its target.' },
   discipline: { kind: 'aid', n: 'Discipline', el: 'cold', role: 'support', cd: 10, pct: .35, cap: .9, r: 10, d: 'A burst of light that shields the whole group. The shield soaks up damage and fades within seconds.' },
   bulwark: { kind: 'aid', n: 'Bulwark', el: 'cold', role: 'tank', cd: 16, last: 6, pct: .25, cap: .45, arm: .8, d: 'Small blue shields spin around the caster, blocking many of the blows that land.' },
@@ -382,7 +382,7 @@ function calcHand(h, hand) {
     { const gp = gemPower(gem); for (const e in p) p[e] *= gp; }
     let sum = 0; for (const e in p) sum += p[e]; const sp = gd.kind === 'spell';
     const ss = Object.assign({}, sps); if (sp) ss[gd.el] = SPREAD[gd.el] * .8; else { const own = parts[gd.el], got = p[gd.el] - own; if (p[gd.el] > 0) ss[gd.el] = (own * sps[gd.el] + got * sps.phys) / p[gd.el]; }
-    o.sks.push({ i: o.sks.length, id: gem.gem, g: gd, parts: p, sps: ss, hit: sum, ele: sum ? 1 - p.phys / sum : 0, el: gd.el, mp: +(gemCost(h) * (sp ? 1 : K.sec / .8)).toFixed(1), range: gd.range || K.range, aps: sp ? gd.aps * Math.max(.4, 1 + s.cspd / 100) : o.aps, crit: sp ? clamp((5 + (gd.crit || 0)) * (1 + (s.crit + D10) / 100), 0, 80) : o.crit, cmul: o.cmul + (gd.cmul || 0) }); }
+    o.sks.push({ i: o.sks.length, id: gem.gem, g: gd, parts: p, sps: ss, hit: sum, ele: sum ? 1 - p.phys / sum : 0, el: gd.el, grow: 1 + (gd.grow || 0) * ((gem.lvl || 1) - 1), mp: +(gemCost(h) * (sp ? 1 : K.sec / .8) * (gd.cost || 1)).toFixed(1), range: gd.range || K.range, aps: sp ? gd.aps * Math.max(.4, 1 + s.cspd / 100) : o.aps * (gd.spd || 1), crit: sp ? clamp((5 + (gd.crit || 0)) * (1 + (s.crit + D10) / 100), 0, 80) : o.crit, cmul: o.cmul + (gd.cmul || 0) }); }
   o.sk = o.sks[0] || null;
   o.regen = (1 + o.life * (.012 + s.rgp / 100) + s.regen) * o.heal; o.leech *= o.heal; o.lok *= o.heal; o.loh *= o.heal; o.aReg *= o.heal; finish(o, h, s); return o;
 }
@@ -438,7 +438,7 @@ class World {
     Object.assign(this, { party, map, mod, bonus, size: n, tier, lvl: mlvl(tier), biome, t: 0, events: [], mons: [], props: [], projs: [], zones: [], bag: emptyBag(), done: false, dead: false, xp: 0, kills: 0, id: uid(), low: 1, quiet: 0, fields: new Map(), fT: 0 });
     const gs = groupScale(n); const cl = climb(this.tier); this.sLife = gs.life * cl[0]; this.sDmg = gs.dmg * cl[1] * (1 + (cl[2] - 1) * (n - 1) / 2); this.sLoot = gs.loot * (map.aff.length ? 1 + bonus.quant / 100 : plainLoot(this.tier)); this.sFind = gs.find;
     this.layout(); this.populate(); const S = groupStats(heroes), r = this.rooms[0];
-    this.hs = heroes.map((h, i) => ({ id: h.id, hero: h, cls: h.cls, S: S[i], x: r.x + (n > 1 ? Math.cos(i * 6.28 / n) * 1.3 : 0), z: r.z + (n > 1 ? Math.sin(i * 6.28 / n) * 1.3 : 0), life: S[i].life, ward: S[i].ward, wardT: 0, mana: S[i].mana, face: 0, cd: [0, 1, 3], swing: 0, whirl: 0, whT: 0, slow: 0, roll: 0, rollCd: 0, leap: null, moving: false, anim: 0, castT: 0, buff: 0, guard: 0, down: false, up: 0, portals: PORTALS })); for (const h of this.hs) { h.role = n > 1 && ROLES[h.hero.role] ? h.hero.role : ''; h.shield = 0; h.shT = 0; h.tauntCd = 1; h.discT = 0; h.bul = 0; h.bulP = 0; h.rage = 0; h.rageP = 0; h.skCd = [0, 0]; h.lastSk = 1; h.aidCd = 1.5; h.aid = h.hero.guest || slotOpen(AIDSLOT) ? aidGem(h.hero) : null; if (h.role === 'dps') for (const S of new Set([h.S, h.S.alt].filter(Boolean))) { S.aps *= DPS.speed; for (const k of S.sks) k.aps *= DPS.speed; S.ail *= DPS.dot; } this.curse(h); } this.tank = this.hs.find(h => h.role === 'tank') || null;
+    this.hs = heroes.map((h, i) => ({ id: h.id, hero: h, cls: h.cls, S: S[i], x: r.x + (n > 1 ? Math.cos(i * 6.28 / n) * 1.3 : 0), z: r.z + (n > 1 ? Math.sin(i * 6.28 / n) * 1.3 : 0), life: S[i].life, ward: S[i].ward, wardT: 0, mana: S[i].mana, face: 0, cd: [0, 1, 3], swing: 0, whirl: 0, whT: 0, slow: 0, roll: 0, rollCd: 0, leap: null, moving: false, anim: 0, castT: 0, buff: 0, guard: 0, down: false, up: 0, portals: PORTALS })); for (const h of this.hs) { h.role = n > 1 && ROLES[h.hero.role] ? h.hero.role : ''; h.shield = 0; h.shT = 0; h.tauntCd = 1; h.discT = 0; h.bul = 0; h.bulP = 0; h.rage = 0; h.rageP = 0; h.skCd = [0, 0]; h.wind = 0; h.windD = 1; h.windAt = null; h.post = 0; h.lastSk = 1; h.aidCd = 1.5; h.aid = h.hero.guest || slotOpen(AIDSLOT) ? aidGem(h.hero) : null; if (h.role === 'dps') for (const S of new Set([h.S, h.S.alt].filter(Boolean))) { S.aps *= DPS.speed; for (const k of S.sks) k.aps *= DPS.speed; S.ail *= DPS.dot; } this.curse(h); } this.tank = this.hs.find(h => h.role === 'tank') || null;
   }
   curse(h) { if (h.S.alt && !h.S.alt.alt) { h.S.alt.alt = h.S; } for (const S of h.S.alt ? [h.S, h.S.alt] : [h.S]) this.curse1(S); }
   curse1(S) { const M = this.mod, c = k => 1 - M[k] / 100; S.regen *= c('hreg'); S.mreg *= c('hmana'); for (const e of ['fire', 'cold', 'lightning', 'chaos']) S[e] = resIn(S[e], e, this.tier, M);
@@ -510,17 +510,18 @@ class World {
     for (const h of this.hs) {
       const S = h.S; h.moving = false;
       if (h.down) { if (h.portals > 0 && (h.up += dt) > 3) { const r = this.rooms[0]; h.portals--; h.down = false; h.ails = null; h.stunT = 0; h.life = S.life; h.ward = S.ward; h.mana = S.mana; h.x = r.x; h.z = r.z; this.quiet = 0; this.ev('revive', { x: h.x, z: h.z }); } continue; } // back in through a portal at the entrance
-      h.life = Math.min(S.life, h.life + S.regen * dt); if ((h.wardT -= dt) <= 0) h.ward = Math.min(S.ward, h.ward + S.ward * WARD.back * dt); h.mana = Math.min(S.mana, h.mana + S.mreg * dt); h.swing -= dt; h.slow -= dt; h.rollCd -= dt * S.rollq; h.castT -= dt; h.buff -= dt; h.guard -= dt; h.stunCd -= dt; h.shT += dt; h.discT -= dt; h.bul -= dt; h.rage -= dt; h.skCd[0] -= dt; h.skCd[1] -= dt; h.aidCd -= dt * S.cdr; if (h.shield > 0) h.shield = Math.max(0, h.shield - (h.shield * (h.discT > 0 ? .15 : SHIELD.fade) + S.life * .004) * dt); if (h.role === 'tank') this.taunt(h, dt); if (h.ails) for (const k in h.ails) { const o = h.ails[k]; if (o.t > 0) { o.t -= dt; h.life -= o.d * dt; } }
+      h.life = Math.min(S.life, h.life + S.regen * dt); if ((h.wardT -= dt) <= 0) h.ward = Math.min(S.ward, h.ward + S.ward * WARD.back * dt); h.mana = Math.min(S.mana, h.mana + S.mreg * dt); h.swing -= dt; h.slow -= dt; h.rollCd -= dt * S.rollq; h.castT -= dt; h.buff -= dt; h.guard -= dt; h.stunCd -= dt; h.shT += dt; h.discT -= dt; h.bul -= dt; h.rage -= dt; h.skCd[0] -= dt; h.skCd[1] -= dt; h.post -= dt; h.aidCd -= dt * S.cdr; if (h.shield > 0) h.shield = Math.max(0, h.shield - (h.shield * (h.discT > 0 ? .15 : SHIELD.fade) + S.life * .004) * dt); if (h.role === 'tank') this.taunt(h, dt); if (h.ails) for (const k in h.ails) { const o = h.ails[k]; if (o.t > 0) { o.t -= dt; h.life -= o.d * dt; } }
       for (let i = 1; i < 3; i++) h.cd[i] -= dt * S.cdr;
       if (h.leap) { const l = h.leap; l.t += dt / .45; h.x = l.x0 + (l.x1 - l.x0) * Math.min(1, l.t); h.z = l.z0 + (l.z1 - l.z0) * Math.min(1, l.t); if (l.t >= 1) { h.leap = null; this.blast(h, h.x, h.z, 3.4 * S.area, 2.4, 'phys', 1); } }
       else if (h.roll > 0) { h.roll -= dt; this.step1(h, h.rx, h.rz, S.move * 2.4 * dt); }
+      else if (h.wind > 0) { if (h.windAt && h.windAt.x !== undefined) h.face = Math.atan2(h.windAt.x - h.x, h.windAt.z - h.z); if ((h.wind -= dt) <= 0) this.slamDown(h); }
       else if (h.stunT > 0) h.stunT -= dt;
       else this.think(h, dt);
       if (h.whirl > 0) { h.whirl -= dt; h.whT -= dt; if (h.whT <= 0) { h.whT = .22; this.blast(h, h.x, h.z, 2.7 * S.area, .6, 'phys', 0, 1); } }
       for (const o of up) if (o !== h && !o.leap && !h.leap) { const dx = h.x - o.x, dz = h.z - o.z, l = Math.hypot(dx, dz); if (l < 1 && l > .01) { const k = (1 - l) * .15 / l; if (this.open(h.x + dx * k, h.z + dz * k)) { h.x += dx * k; h.z += dz * k; } } }
     }
     this.monsters(dt); this.shots(dt); this.areas(dt);
-    for (const h of this.hs) if (!h.down) { this.low = Math.min(this.low, h.life / h.S.life); if (h.life <= 0) { h.down = true; h.up = 0; h.whirl = 0; h.leap = null; this.low = 0; this.ev('herodown', { x: h.x, z: h.z, n: h.hero.name }); } }
+    for (const h of this.hs) if (!h.down) { this.low = Math.min(this.low, h.life / h.S.life); if (h.life <= 0) { h.down = true; h.wind = 0; h.windAt = null; h.up = 0; h.whirl = 0; h.leap = null; this.low = 0; this.ev('herodown', { x: h.x, z: h.z, n: h.hero.name }); } }
     if (!this.done && this.hs.every(h => h.down && h.portals <= 0)) this.dead = true;
   }
   // Discipline: cast when a fight is on and the group needs it. Half strength on the caster, and a second one does nothing to a hero who was shielded moments ago
@@ -582,8 +583,12 @@ class World {
     const inArc = o => { const d = dist(h, o); if (d > r * a + o.r) return false; let q = Math.abs(Math.atan2(o.x - h.x, o.z - h.z) - h.face); if (q > Math.PI) q = 2 * Math.PI - q; return q < 1.25 || d < .9; };
     for (const m of [...this.mons]) if (inArc(m)) this.hit(h, m, 1, 'phys'); for (const p of [...this.props]) if (inArc(p)) this.crack(p, h);
   }
+  // Glacial hammer: the hero stands still and raises the weapon, and the blow lands a moment later wherever the target is by then
+  windup(h, t, sk) { const T = Math.min(sk.g.wind / haste(h), h.swing * .5); h.castT = 0; h.wind = h.windD = T; h.windAt = t; h.windSk = sk; h.windS = h.S; this.ev('windup', { id: h.id, t: T, x: h.x, z: h.z }); }
+  slamDown(h) { const t = h.windAt, sk = h.windSk, g = sk.g, was = h.S; h.windAt = null; if (!t) return; h.S = h.windS; let x = t.x, z = t.z; const d = Math.hypot(x - h.x, z - h.z), far = was.K.range + 2.2; if (d > far) { x = h.x + (x - h.x) / d * far; z = h.z + (z - h.z) / d * far; } const r = g.slam * h.S.area * sk.grow; h.post = .22; h.castT = .22;
+    this.ev('icehammer', { x, z, r }); this.chip(x, z, r, 2); if (t.life > 0 && this.mons.includes(t) && d <= far + t.r) this.hit(h, t, g.hit, sk.el, 0, sk); for (const m of [...this.mons]) if (m !== t && Math.hypot(m.x - x, m.z - z) < r + m.r) this.hit(h, m, g.hit * g.extra, sk.el, 0, sk); for (const q of [...this.props]) if (Math.hypot(q.x - x, q.z - z) < r + q.r) this.crack(q, { x, z, by: h }); h.S = was; }
   strike(h, t, sk) { // a melee skill: hits everything the swing passes through, then its effect bursts from the main target
-    const S = h.S, a = S.area, g = sk.g, r = S.K.range + .35, heavy = S.K.th; h.mana -= sk.mp; h.anim = 0; h.castT = .3; h.swing = 1 / (S.aps * haste(h));
+    const S = h.S, a = S.area, g = sk.g, r = S.K.range + .35, heavy = S.K.th; h.mana -= sk.mp; h.anim = 0; h.castT = .3; h.swing = 1 / (sk.aps * haste(h)); if (g.slam) return this.windup(h, t, sk);
     this.ev('cast', { id: h.id, sk: 0, cls: S.K.ai }); this.ev('arc', { x: h.x, z: h.z, face: h.face, r: (r + .2) * a, el: sk.el }); this.ev('strikehit', { x: t.x, z: t.z, el: sk.el, id: sk.id });
     if (heavy || R() < .3) this.chip(h.x + Math.sin(h.face) * 1.6, h.z + Math.cos(h.face) * 1.6, S.K.th ? 2 : 1.4);
     const inArc = o => { const d = dist(h, o); if (d > r * a + o.r) return false; let q = Math.abs(Math.atan2(o.x - h.x, o.z - h.z) - h.face); if (q > Math.PI) q = 2 * Math.PI - q; return q < 1.25 || d < .9; }, tx = t.x, tz = t.z;
@@ -596,7 +601,7 @@ class World {
   shoot(h, t, sk, n, gap, v, o) { for (let i = 0; i < n; i++) { const b = h.face + (i - (n - 1) / 2) * gap; this.projs.push(Object.assign({ id: uid(), by: h, sk, x: h.x, z: h.z, vx: Math.sin(b) * v, vz: Math.cos(b) * v, t: 16 / v, mult: 1, el: sk.el, r: .35, pierce: 0, hit: [], free: dist(h, t) }, o)); } }
   spell(h, t, sk) {
     const S = h.S, a = S.area, g = sk.g, n = 1 + S.proj; this.use(h, sk);
-    if (sk.id === 'fireball') return this.shoot(h, t, sk, n, .22, 15, { look: 'fire', boom: g.boom * a, ground: g.ground });
+    if (sk.id === 'fireball') return this.shoot(h, t, sk, n, .3, 7.5, { look: 'fire', boom: g.boom * a, big: 1, r: .55 });
     if (sk.id === 'frostbolt') return this.shoot(h, t, sk, n, .14, 22, { look: 'lance', r: .4 });
     const pts = [{ x: h.x, z: h.z }], done = new Set(); let cur = t, mult = 1; // arc: straight to the target, then on to the nearest monster it has not touched
     for (let i = 0; i <= g.jumps + S.proj && cur; i++) { pts.push({ x: cur.x, z: cur.z }); done.add(cur); const from = { x: cur.x, z: cur.z }; this.hit(h, cur, mult, 'lightning', 0, sk); mult *= g.keep; cur = null; let b = 5 * a; for (const m of this.mons) { const d = dist(from, m); if (!done.has(m) && d < b) { b = d; cur = m; } } }
@@ -606,18 +611,20 @@ class World {
   burst(p, o) { // what a skill arrow does to whatever stands around the monster it hit
     const h = p.by, sk = p.sk, g = sk.g, a = h.S.area;
     if (g.boom) { const r = g.boom * a; this.ev('boom', { x: o.x, z: o.z, r: r * .85, el: sk.el }); for (const m of [...this.mons]) if (m !== o && dist(m, o) < r + m.r) this.hit(h, m, g.extra, sk.el, 0, sk); for (const q of [...this.props]) if (dist(q, o) < r + q.r) this.crack(q, { x: o.x, z: o.z, by: h }); }
+    if (g.pool) this.ground(h, o.x, o.z, g.pool * a, sk, this.dealt); // burns for a share of what the arrow just did, so big hits and criticals leave big fires
     if (g.cone) { const face = Math.atan2(p.vx, p.vz), r = g.cone * a; this.ev('cone', { x: o.x, z: o.z, face, r }); const inside = m => { if (dist(m, o) > r + m.r) return false; let q = Math.abs(Math.atan2(m.x - o.x, m.z - o.z) - face); if (q > Math.PI) q = 2 * Math.PI - q; return q < .65; }; for (const m of [...this.mons]) if (m !== o && inside(m)) this.hit(h, m, g.extra, sk.el, 0, sk); for (const q of [...this.props]) if (inside(q)) this.crack(q, { x: o.x, z: o.z, by: h }); }
   }
-  ground(h, x, z, r, sk, share) { // burning ground: damage every second to whatever stands in it. Patches from one hero do not add up
-    const old = this.zones.find(q => q.look === 'burn' && q.by === h && Math.hypot(q.x - x, q.z - z) < r * .6); if (old) { old.left = 3; old.x = x; old.z = z; return; }
-    this.zones.push({ id: uid(), by: h, x, z, r, t: .25, T: .25, left: 3, dps: sk.hit * share * (h.role === 'dps' ? DPS.dot : 1), el: 'fire', look: 'burn' });
+  // Burning ground from an arrow. dealt: what the arrow's hit did. The fire part of it burns on every second, raised again by anything that helps damage over time. Patches from one hero do not add up: the strongest counts
+  ground(h, x, z, r, sk, dealt) { const g = sk.g, sum = Object.values(sk.parts).reduce((a, b) => a + b, 0) || 1, dps = dealt / g.hit * sk.parts.fire / sum * g.burn * h.S.ail, old = this.zones.find(q => q.look === 'burn' && q.by === h && Math.hypot(q.x - x, q.z - z) < r * .6);
+    if (old) { old.left = g.last; old.x = x; old.z = z; old.dps = Math.max(dps, old.dps * .8); return; }
+    this.zones.push({ id: uid(), by: h, x, z, r, t: .25, T: .25, left: g.last, dps, el: 'fire', look: 'burn' });
   }
   scorch(z) { if (z.hot) { for (const h of this.hs) if (!h.down && !h.leap && h.hotT !== this.t0 && Math.hypot(h.x - z.x, h.z - z.z) < z.r) { h.hotT = this.t0; h.life -= z.dps * .25 * (1 - (h.S.fire - this.mod.mpen) / 100) * (1 - h.S.less / 100) * h.S.taken; } return; } for (const m of [...this.mons]) if (Math.hypot(m.x - z.x, m.z - z.z) < z.r + m.r * .5) { if (m.scBy === z.by && this.t0 - m.scT < .2) continue; m.scT = this.t0; m.scBy = z.by; m.life -= z.dps * .25 * (1 - this.mod.mless / 100) * (1 - this.mod.mres / 100); m.aggro = true; this.quiet = 0; if (m.life <= 0) this.kill(m, z.by); } }
   freeze(m, sec) { sec *= 1 - this.mod.mrec / 100; if (m.life <= 0 || m.iceCd > 0) return; const boss = m.kind === 'boss'; m.ice = sec * (boss ? .4 : 1); m.iceCd = m.ice + (boss ? 5 : 1.5); m.atkT = 0; this.ev('freeze', { x: m.x, z: m.z, r: m.r }); }
   hit(h, m, mult, el, sure, sk) {
     if (m.life <= 0) return; if (this.mod.mblk && R() * 100 < this.mod.mblk) { m.aggro = true; this.quiet = 0; return this.ev('miss', { x: m.x, z: m.z, n: 'blocked' }); } const S = h.S, A = sk || S, crit = sure || R() * 100 < A.crit; let d = (sk ? sk.hit : S.hit) * mult * rollHit(A.parts, sk ? sk.sps : S.sps) * (crit ? 1 + (A.cmul / 100 - 1) * (1 - this.mod.mcritr / 100) : 1) * (R() * 100 < S.dbl ? 2 : 1) * (h.buff > 0 ? 1.25 : 1) * (m.shockT > 0 ? 1.2 : 1);
     if (!sk && (el === 'phys' || S.show === 'fire')) el = S.show; { const e = sk ? sk.ele : S.hit ? 1 - S.parts.phys / Math.max(.01, S.parts.phys + S.parts.fire + S.parts.cold + S.parts.lightning + S.parts.chaos) : 0; d *= (1 - this.mod.mless / 100) * (1 - e * this.mod.mres / 100); } if (m.kind !== 'boss') { const l = dist(h, m) || 1, k = (crit ? .5 : .22) / (m.kind === 'brute' ? 2.5 : 1) * (1 - this.mod.mrec / 100), nx = m.x + (m.x - h.x) / l * k, nz = m.z + (m.z - h.z) / l * k; if (this.open(nx, nz)) { m.x = nx; m.z = nz; } } /* knockback */ this.quiet = 0; if (!h.down) h.life = Math.min(S.life, h.life + Math.min(d, m.life) * S.leech / 100 + S.loh); this.ail(h, m, d, sk && sk.g.ign || 0, sk || S); if (sk && sk.g.slow) m.slow = Math.max(m.slow, sk.g.slow * (1 - this.mod.mrec / 100));
-    if (h.role === 'support') this.cover(h); m.life -= d; m.hitT = .14; m.aggro = true; this.ev('hit', { x: m.x, z: m.z, d, crit, el, h: m.r * 2 });
+    if (h.role === 'support') this.cover(h); this.dealt = d; m.life -= d; m.hitT = .14; m.aggro = true; this.ev('hit', { x: m.x, z: m.z, d, crit, el, h: m.r * 2 });
     if (m.life <= 0) this.kill(m, h); else if (sk && sk.g.freeze && R() * 100 < sk.g.freeze) this.freeze(m, 1.4);
   }
   ail(h, m, d, ign, A) { const S = h.S; if (R() * 100 < this.mod.mavoid) return; // burning, bleeding and poison all do damage over 4 seconds; poison stacks, the others keep the strongest
@@ -696,7 +703,7 @@ class World {
   }
   shots(dt) {
     for (const p of this.projs) {
-      const x0 = p.x, z0 = p.z, dx = p.vx * dt, dz = p.vz * dt, L = dx * dx + dz * dz, end = () => { p.t = -1; if (p.boom) { this.blast(p.by, p.x, p.z, p.boom, p.mult, p.el, 1, 0, p.sk); if (p.ground) this.ground(p.by, p.x, p.z, p.boom, p.sk, p.ground); } };
+      const x0 = p.x, z0 = p.z, dx = p.vx * dt, dz = p.vz * dt, L = dx * dx + dz * dz, end = () => { p.t = -1; if (p.boom) { if (p.big) { this.ev('bigboom', { x: p.x, z: p.z, r: p.boom }); this.blast(p.by, p.x, p.z, p.boom, p.mult, p.el, 0, 1, p.sk); this.chip(p.x, p.z, p.boom, 2); } else this.blast(p.by, p.x, p.z, p.boom, p.mult, p.el, 1, 0, p.sk); } };
       const near = o => { const u = clamp(((o.x - x0) * dx + (o.z - z0) * dz) / L, 0, 1); return Math.hypot(x0 + dx * u - o.x, z0 + dz * u - o.z); }; // swept, so nothing is skipped at close range
       p.x += dx; p.z += dz; p.t -= dt;
       if (p.foe) { const v = this.hs.find(h => !h.down && near(h) < .75); if (v) { p.t = -1; this.hurt(v, p.dmg, p.el); this.ev('spark', { x: p.x, z: p.z, el: p.el }); continue; } const q = this.props.find(o => near(o) < o.r + .1); if (q) { this.crack(q, p); p.t = -1; continue; } }
