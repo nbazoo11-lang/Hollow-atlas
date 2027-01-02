@@ -309,7 +309,7 @@ function useOrb(it, k) { if (it.slot === 'gem') return false;
   if (k === 'hollow') { it.r = 0; it.aff = []; it.rn = ''; }
   return true;
 }
-const SELLQ = .16, GOLDQ = .25, worth = it => it.slot === 'map' ? (4 + it.tier * 2) * [1, 2, 4][it.r] : (2 + it.lvl * .7) * [1, 3, 9][it.r] * (1 + it.aff.reduce((a, f) => a + (8 - f.t) * .05, 0)) * (1 + it.q / 40);
+const SELLQ = .16, GOLDQ = .31, worth = it => it.slot === 'map' ? (4 + it.tier * 2) * [1, 2, 4][it.r] : (2 + it.lvl * .7) * [1, 3, 9][it.r] * (1 + it.aff.reduce((a, f) => a + (8 - f.t) * .05, 0)) * (1 + it.q / 40);
 /* ---- the shop in camp: eight things at the highest tier cleared, each sold once. New stock every six hours, or at once for gold ---- */
 const SHOP_MS = 6 * 3600e3, REROLL = 10000, ORBP = { kindle: 60, shift: 90, hollow: 90, graft: 400, sever: 700, scrap: 1800, heave: 2000, whet: 2500, tumult: 3000, crown: 4000, zenith: 8000 };
 function shopStock() { const t = topFree(), nice = n => Math.max(5, Math.round(n / 5) * 5), L = []; for (let i = 0; i < 5; i++) { const item = makeItem(mlvl(t), weighted([[0, 25], [1, 50], [2, 25]])); L.push({ kind: 'item', item, qty: 1, price: nice(worth(item) * 10) }); }
@@ -657,9 +657,9 @@ class World {
     this.times(.013 * q * GEARQ, () => this.dropItem(m, m.rar * .6)); this.times(.007 * q, () => this.dropMap(m)); this.times(.0016 * q * GEMQ, () => this.dropGem(m)); for (let k = Math.floor(.011 * q * this.sLoot + R()); k > 0; k--) this.dropOrb(m); if (R() < .3) this.dropGold(m, q); if (R() < .14) this.dropMat(m, pick(['hide', 'hide', 'dust', 'iron']));
   }
   // Loot is yours the moment it is picked up. The bag only remembers it for the end-of-map summary.
-  dropItem(o, bonus) { const it = makeItem(this.lvl + (o.kind === 'boss' ? 2 : 0), rollRarity(this.luck('find'), bonus), R() < .35 ? pick(this.biome.lean) : undefined); this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: itemName(it), r: it.r }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
-  dropGem(o) { const it = makeGem(pick(Object.keys(GEMS)), weighted(GEMDROP)); this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: itemName(it) + ' gem', r: 'gem', hype: it.r > 1 ? it.r : 0 }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
-  dropMap(o) { const f = this.luck('find') / 100, t = rollMapTier(this.tier), it = makeMap(t, weighted([[0, 60], [1, 30 * (1 + f + t / 40)], [2, 7 * (1 + f + t / 20)]])); this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: 'Tier ' + t + ' map', r: 'map' }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
+  dropItem(o, bonus) { const it = makeItem(this.lvl + (o.kind === 'boss' ? 2 : 0), rollRarity(this.luck('find'), bonus), R() < .35 ? pick(this.biome.lean) : undefined); if (!looted(it)) return; this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: itemName(it), r: it.r }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
+  dropGem(o) { const it = makeGem(pick(Object.keys(GEMS)), weighted(GEMDROP)); if (!looted(it)) return; this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: itemName(it) + ' gem', r: 'gem', hype: it.r > 1 ? it.r : 0 }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
+  dropMap(o) { const f = this.luck('find') / 100, t = rollMapTier(this.tier), it = makeMap(t, weighted([[0, 60], [1, 30 * (1 + f + t / 40)], [2, 7 * (1 + f + t / 20)]])); if (!looted(it)) return; this.bag.items.push(it); this.ev('drop', { x: o.x, z: o.z, n: 'Tier ' + t + ' map', r: 'map' }); if (!stashAdd(it)) it.scrapped = 1; HOOK.loot(this, it); }
   dropOrb(o) { const k = weighted(Object.keys(ORBS).map(k => [k, ORBS[k].w])); addTo(this.bag.orbs, { [k]: 1 }); addTo(G.orbs, { [k]: 1 }); this.ev('drop', { x: o.x, z: o.z, n: ORBS[k].n, r: 'orb' }); HOOK.loot(this, null); }
   dropMat(o, k) { const n = Math.floor(MATQ[k] * this.sLoot + R()); if (!n) return; addTo(this.bag.mats, { [k]: n }); addTo(G.mats, { [k]: n }); this.ev('drop', { x: o.x, z: o.z, n: n + ' ' + MATS[k].toLowerCase(), r: 'mat' }); HOOK.loot(this, null); }
   dropGold(o, q) { const n = Math.floor(rnd(1, 3) * q * GOLDQ * this.sLoot * (1 + this.lvl * .02) * (1 + this.best('goldf') / 100) + R()); if (!n) return; this.bag.gold += n; G.gold += n; this.ev('drop', { x: o.x, z: o.z, n: n + ' gold', r: 'gold' }); HOOK.loot(this, null); }
@@ -723,7 +723,7 @@ const nextMap = () => G.stash.filter(i => i.slot === 'map' && i.tier <= topFree(
 function takeMap(it) { const i = G.stash.indexOf(it); if (i >= 0) G.stash.splice(i, 1); return it; }
 function newGame() {
   const h = makeHero('', pick(NAMES), pick(LOOKS));
-  return { v: 5, wv: 2, treeV: 2, gemV: 1, gold: 60, orbs: { kindle: 2, shift: 2 }, mats: { iron: 6, hide: 6, dust: 6 }, stash: [makeItem(1, 0, 'chest'), makeItem(1, 0, 'ring')].map(i => (i.tab = 0, i)), heroes: [h], parties: [], best: 0, filter: 0, speed: 1, saved: 0, tabs: ['New loot', 'Keep', 'To craft', 'Group gear'] };
+  return { v: 5, wv: 2, treeV: 2, gemV: 1, gold: 60, orbs: { kindle: 2, shift: 2 }, mats: { iron: 6, hide: 6, dust: 6 }, stash: [makeItem(1, 0, 'chest'), makeItem(1, 0, 'ring')].map(i => (i.tab = 0, i)), heroes: [h], parties: [], best: 0, loot: lootAll(), speed: 1, saved: 0, tabs: ['New loot', 'Keep', 'To craft', 'Group gear'] };
 }
 function migrate(g) { // games saved before the five starting classes and the camp
   if (!g || g.v !== 2) return g; const M = { reaver: 'shambles', warden: 'bastion', chanter: 'choir', pyro: 'kiln', storm: 'squall', ranger: 'chase' };
@@ -756,10 +756,13 @@ function goHome(h) { leaveParty(h); }
 function launch(ids, o) { // the map device: who goes, which map, and what to do afterwards
   for (const id of ids) leaveParty(heroOf(id)); const p = makeParty(ids.slice(0, GROUP_MAX)); p.next = o.next || 'gray'; p.orders = o.orders || 'full'; p.free = { tier: clamp(o.tier || 1, 1, topFree()), area: o.area || 0 }; if (o.map) p.map = takeMap(o.map); G.parties.push(p); runOf(p).t = 3; return p; }
 function restart(p) { const r = RUNS.get(p.id); if (r) { if (r.phase === 'map') p.map = null; r.phase = 'camp'; r.t = 4; r.world = null; r.fresh = 1; } } // walking out of a map gives it up
+// The loot filter: what heroes pick up, by kind and rarity. Anything switched off stays on the ground and is worth nothing. Rare and epic gems are always picked up
+const lootAll = () => ({ gear: [1, 1, 1], map: [1, 1, 1], gem: [1, 1] }), lootKind = it => it.slot === 'map' ? 'map' : it.slot === 'gem' ? 'gem' : 'gear';
+const looted = it => { const L = G.loot && G.loot[lootKind(it)]; return !L || L[it.r] === undefined || !!L[it.r]; };
 function stashAdd(it) { if (it.slot === 'gem') { const L = G.stash.filter(i => i.slot === 'gem'); if (L.length >= STASH && it.r < 2) { const w = L.reduce((a, b) => b.r < a.r || b.r === a.r && b.lvl < a.lvl ? b : a); if (w.r >= it.r) { G.gold += sellValue(it); return false; } G.gold += sellValue(w); G.stash.splice(G.stash.indexOf(w), 1); } G.stash.push(it); return true; } // a rare or epic gem is never sold to make room
   // new loot lands in the first tab; when that is full the poorest item there is sold to make room
   if (it.slot === 'map') { it.tab = 'maps'; const L = G.stash.filter(i => i.slot === 'map'); if (L.length >= STASH) { const w = L.reduce((a, b) => b.tier < a.tier ? b : a); if (w.tier > it.tier) { G.gold += sellValue(it); return false; } G.gold += sellValue(w); G.stash.splice(G.stash.indexOf(w), 1); } G.stash.push(it); return true; }
-  it.tab = 0; if (it.r < G.filter) { G.gold += sellValue(it); return false; }
+  it.tab = 0;
   const here = G.stash.filter(i => !i.tab); if (here.length >= STASH) { const worst = here.reduce((a, b) => b.r < a.r || b.r === a.r && sellValue(b) < sellValue(a) ? b : a); if (worst.r > it.r) { G.gold += sellValue(it); return false; } G.gold += sellValue(worst); G.stash.splice(G.stash.indexOf(worst), 1); }
   G.stash.push(it); return true;
 }
@@ -786,7 +789,7 @@ function catchUp(sec) {
   for (const p of [...G.parties]) { if (p.next === 'rest' && runOf(p).phase !== 'map') continue; const real = Math.min(sec, 240); p.tally = { items: 0, gold: 0, xp: 0, maps: 0, kills: 0, orbs: {}, mats: {} };
     for (let t = 0; t < real; t += 1 / 15) { tickParty(p, 1 / 15); const w = runOf(p).world; if (w) w.events.length = 0; }
     const T = p.tally, k = p.next === 'rest' ? 0 : (sec - real) / real; delete p.tally; const mul = o => { const q = {}; for (const e in o) q[e] = Math.round(o[e] * k); return q; };
-    if (k > 0) { const n = Math.round(T.items * k); for (let i = 0; i < Math.min(n, 30); i++) stashAdd(makeItem(mlvl(p.tier), rollRarity(0, .4))); G.gold += Math.max(0, n - 30) * Math.ceil((2 + mlvl(p.tier)) * SELLQ); addTo(G.orbs, mul(T.orbs)); addTo(G.mats, mul(T.mats)); G.gold += Math.round(T.gold * k); p.clears += Math.round(T.maps * k); for (const h of heroesOf(p)) { if (h.guest) continue; giveXp(h, T.xp * k * .7); gemXp(h, T.xp * k * .7); h.clears += Math.round(T.maps * k); h.kills += Math.round(T.kills * k); } }
+    if (k > 0) { const n = Math.round(T.items * k); for (let i = 0; i < Math.min(n, 30); i++) { const it = makeItem(mlvl(p.tier), rollRarity(0, .4)); if (looted(it)) stashAdd(it); } G.gold += Math.max(0, n - 30) * Math.ceil((2 + mlvl(p.tier)) * SELLQ); addTo(G.orbs, mul(T.orbs)); addTo(G.mats, mul(T.mats)); G.gold += Math.round(T.gold * k); p.clears += Math.round(T.maps * k); for (const h of heroesOf(p)) { if (h.guest) continue; giveXp(h, T.xp * k * .7); gemXp(h, T.xp * k * .7); h.clears += Math.round(T.maps * k); h.kills += Math.round(T.kills * k); } }
     sum.items += Math.round(T.items * (1 + k)); sum.gold += Math.round(T.gold * (1 + k)); sum.maps += Math.round(T.maps * (1 + k)); for (const o in T.orbs) sum.orbs += Math.round(T.orbs[o] * (1 + k)); }
   return sum;
 }
@@ -794,5 +797,11 @@ function bestKey(h, it) { let b = null, g = -9; const base = calc(h).power; for 
 function equip(h, it, want) { const key = want && !whyNot(h, it, want) ? want : bestKey(h, it)[0]; if (!key) return false; const i = G.stash.indexOf(it); if (i < 0) return false; G.stash.splice(i, 1); const back = o => { if (o) { o.tab = it.tab || 0; G.stash.push(o); } }; back(h.gear[key]); h.gear[key] = it; if (key === 'weapon' && !offFits(it, h.gear.offhand)) { back(h.gear.offhand); delete h.gear.offhand; } refresh(h); return true; }
 function refresh(h) { const p = partyOf(h), r = p && RUNS.get(p.id); if (r && r.world && r.phase === 'map') { const S = groupStats(r.world.hs.map(e => e.hero)); r.world.hs.forEach((e, i) => { const f = e.life / e.S.life; e.S = S[i]; if (!e.down) e.life = Math.max(1, f * S[i].life); r.world.curse(e); }); } }
 const gain = (h, it) => { const [k, g] = bestKey(h, it); return k ? g : -1; };
+// Is this better than what any hero wears? Counts gear a hero is only a few attribute points short of, so a good find just out of reach is not sold by mistake
+const NEARLY = 10; let upSig = '', upMemo = new Map();
+function anyUpgrade(it) { const sig = G.heroes.map(h => [h.id, h.lvl, (h.tree || []).length, h.auto, mainGem(h) && mainGem(h).gem, ...Object.values(h.gear).map(i => i ? i.id + '.' + i.q + '.' + i.r + '.' + i.aff.map(a => a.k + a.v) : '')].join()).join('|'); if (sig !== upSig) { upSig = sig; upMemo = new Map(); }
+  const key = it.id + '.' + it.q + '.' + it.r + '.' + it.aff.map(a => a.k + a.v); if (upMemo.has(key)) return upMemo.get(key); let yes = false;
+  for (const h of G.heroes) { if (gain(h, it) > .005) { yes = true; break; } const r = reqs(it); for (const k of keysFor(it)) { if (k === 'offhand' && !offFits(h.gear.weapon, it)) continue; const w = wearing(h, it, k), a = attrs(w, it), miss = Object.keys(r).reduce((s, q) => s + Math.max(0, r[q] - a[q]), 0); if (miss > 0 && miss <= NEARLY && calc(Object.assign({}, w, { scaled: 1 })).power > calc(Object.assign({}, h, { scaled: 1 })).power * 1.005) { yes = true; break; } } if (yes) break; }
+  upMemo.set(key, yes); return yes; }
 function equipBest(h) { let n = 0; for (let pass = 0; pass < 2; pass++) for (const sl of ['weapon', 'offhand', 'helm', 'chest', 'gloves', 'boots', 'ring', 'ring', 'amulet']) { let b = null, g = .002; for (const it of G.stash) if (it.slot === sl) { if (sl === 'weapon' && h.gear.weapon && (KITS[it.wt].ai !== kitOf(h).ai || KITS[it.wt].cast !== kitOf(h).cast || (it.wt === 'bow') !== (h.gear.weapon.wt === 'bow'))) continue; const q = gain(h, it); if (q > g) { g = q; b = it; } } if (b) { equip(h, b); n++; } } return n; } // keeps the hero's fighting style
 if (typeof module !== 'undefined') { Object.assign(globalThis, { DODGE, WARD, dodgeOf, GROUP_MAX, RES_TIER, resIn, DROPW, RN1, RN2, LOOKS, GROUPS, typeOf, MAPFIX, CLASSES, AFFIX, KITS, SLOTS, TYPES, kitOf, mainGem, GEMS }); module.exports = { scaleHero, guestLevel, hitRange, weaponStats, isLocal, reweigh, equip, whyNot, groupStats, groupScale, World, makeHero, makeParty, goHome, tickParty, catchUp, equipBest, runOf, newGame, upgrade, makeMap, launch, setGem, makeGem, gemNeed, gemXp, claimQuest, questState, GEMS, calc, makeItem, itemName, sellValue, shopNow, shopBuy, shopReroll, forgeItem, useOrb, reqs, typeOf, ORBS, AFFIX, HOOK, setG: g => G = g, RUNS, mlvl, rowsFor }; }
