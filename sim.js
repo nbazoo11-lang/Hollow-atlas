@@ -57,12 +57,15 @@ const GEMS = {
   lightarrow: { kind: 'arrow', n: 'Lightning arrow', el: 'lightning', conv: 1, hit: 1.1, pierce: 3, boom: 1.9, extra: .3, eff: 1.3, d: 'An arrow of lightning that pierces monsters and bursts around each one it hits.' },
   burnarrow: { kind: 'arrow', n: 'Burning arrow', el: 'fire', conv: 1, hit: 1.35, boom: 1.8, extra: .4, ign: 35, eff: 1.5, d: 'A flaming arrow that sets off a small fire explosion and can set the target alight.' },
   iceshot: { kind: 'arrow', n: 'Ice shot', el: 'cold', conv: 1, hit: 1.2, cone: 4.5, extra: .55, freeze: 15, slow: 2.5, eff: 1.25, d: 'An arrow of ice that blasts a cone of cold out of the back of its target.' },
-  discipline: { kind: 'aid', n: 'Discipline', el: 'cold', cd: 10, pct: .35, r: 10, d: 'A burst of light that shields the whole group. The shield soaks up damage and fades within seconds.' },
+  discipline: { kind: 'aid', n: 'Discipline', el: 'cold', role: 'support', cd: 10, pct: .35, cap: .9, r: 10, d: 'A burst of light that shields the whole group. The shield soaks up damage and fades within seconds.' },
+  bulwark: { kind: 'aid', n: 'Bulwark', el: 'cold', role: 'tank', cd: 16, last: 6, pct: .25, cap: .45, arm: .8, d: 'Small blue shields spin around the caster, blocking many of the blows that land.' },
+  enrage: { kind: 'aid', n: 'Enrage', el: 'fire', role: 'dps', cd: 14, last: 5, pct: .3, cap: .6, d: 'The caster glows red with fury, attacking and casting much faster for a short time.' },
 };
-const isAid = k => GEMS[k].kind === 'aid', AIDSLOT = 2, aidGem = h => h.links && h.links[AIDSLOT] && h.links[AIDSLOT][0] || null;
-// Which of the five skills a player can use: the main one, and the first with four sockets once the second quest is done. Support skills go there, everything else is a main skill
+const isAid = k => GEMS[k].kind === 'aid', AIDSLOT = 2, secondGem = h => h.links && h.links[AIDSLOT] && h.links[AIDSLOT][0] || null, aidGem = h => { const g = secondGem(h); return g && isAid(g.gem) ? g : null; };
+const BUSY = .85; // a spell keeps its caster busy for this share of its cooldown. With one spell that changes nothing; with two, the second fills the wait
+// Which of the five skills a player can use: the main one, and the first with four sockets once the second quest is done. Buff skills only fit there; attacks and spells fit in either
 const slotOpen = i => i === 0 || i === AIDSLOT && questState('roles') === 'claimed';
-const aidPct = (it, buffs = 1) => Math.min(.9, GEMS[it.gem].pct * (1 + (gemPower(it) - 1) * .4) * buffs);
+const aidPct = (it, buffs = 1) => Math.min(GEMS[it.gem].cap, GEMS[it.gem].pct * (1 + (gemPower(it) - 1) * .4) * buffs);
 // Gems drop in four rarities and grow from level 1 to 20 while a hero uses them. A better rarity is the same skill with better numbers:
 // it starts a little stronger (GEMDMG) and gains more with every level (GEMLV). Rare and epic hardly ever drop: see GEMDROP
 const GEMR = ['Common', 'Magic', 'Rare', 'Epic'], GEMDMG = [1, 1.03, 1.06, 1.1], GEMLV = [.08, .09, .1, .12], GEMMAX = 20, GEMQ = .7, GEMDROP = [[0, 74.934], [1, 25], [2, .06 / GEMQ], [3, .006 / GEMQ]]; // GEMQ thins out common and magic gems only: rare and epic drop as often as before
@@ -70,7 +73,7 @@ const gemLvMul = (l, r = 0) => 1 + GEMLV[r] * (clamp(l || 1, 1, GEMMAX) - 1), ge
 // A gem worn from the start is level 10 when its hero is about 42 and level 20 when they are about 88
 const gemHeroLv = g => 1 + (g - 1) * 4.6, gemLevelFor = heroLv => clamp(Math.floor((heroLv - 1) / 4.6) + 1, 1, GEMMAX);
 const gemNeed = g => { let s = 0; const a = gemHeroLv(g), b = gemHeroLv(g + 1); for (let l = Math.floor(a); l < b; l++) s += xpNeed(l) * (Math.min(b, l + 1) - Math.max(a, l)); return Math.round(s); };
-function gemXp(h, x) { for (const it of [mainGem(h), aidGem(h)]) gemXp1(h, it, x); }
+function gemXp(h, x) { for (const it of [mainGem(h), secondGem(h)]) gemXp1(h, it, x); }
 function gemXp1(h, it, x) { if (!it || it.lvl >= GEMMAX) return; it.xp = (it.xp || 0) + x; let up = 0; while (it.lvl < GEMMAX && it.xp >= gemNeed(it.lvl)) { it.xp -= gemNeed(it.lvl); it.lvl++; up++; } if (it.lvl >= GEMMAX) it.xp = 0; if (up) HOOK.gemLevel(h, it); }
 const LINKS = [6, 6, 4, 4, 4]; // five skills: two with six sockets, three with four. Support gems for the small sockets come later
 const isMelee = K => K.ai === 'melee';
@@ -78,12 +81,12 @@ const gemWorks = (g, K, h) => g.kind === 'spell' || (g.kind === 'arrow' ? !!h.ge
 const mainGem = h => h.links && h.links[0] && h.links[0][0] || null, gemCost = h => +(3 + h.lvl * .05).toFixed(1);
 const makeGem = (k, r = 0) => ({ id: uid(), slot: 'gem', gem: k, tab: 'gems', lvl: 1, xp: 0, r, aff: [], q: 0, roll: 1, ic: 0 });
 const QUESTS = { first: { n: 'First steps', d: 'Clear any map.', done: () => G.best >= 1, reward: Object.keys(GEMS).filter(k => !isAid(k)) },
-  roles: { n: 'Better together', d: 'Recruit a second hero, give two heroes a role, and clear a map together.', done: () => G.heroes.length > 1 && !!G.rolesRun, reward: ['discipline'] } };
+  roles: { n: 'Better together', d: 'Recruit a second hero, give two heroes a role, and clear a map together.', done: () => G.heroes.length > 1 && !!G.rolesRun, reward: ['discipline', 'bulwark', 'enrage'] } };
 const questState = k => G.quests && G.quests[k] ? 'claimed' : QUESTS[k].done() ? 'ready' : 'open';
 function claimQuest(k, gem) { if (questState(k) !== 'ready' || !QUESTS[k].reward.includes(gem)) return null; G.quests = Object.assign({}, G.quests, { [k]: 2 }); const it = makeGem(gem); G.stash.push(it);
   const bow = i => i && i.slot === 'weapon' && i.wt === 'bow'; if (GEMS[gem].kind === 'arrow' && !G.stash.some(bow) && !G.heroes.some(h => bow(h.gear.weapon))) { const b = makeItem(1, 0, 'bow'); b.tab = 0; G.stash.push(b); it.bow = 1; } // a bow skill comes with something to shoot it with
   return it; }
-function setGem(h, it, gi = it && isAid(it.gem) ? AIDSLOT : 0) { if (!slotOpen(gi)) return false; const old = h.links && h.links[gi] && h.links[gi][0] || null; h.links = LINKS.map((n, i) => h.links && h.links[i] || Array(n).fill(null)); if (it) { const i = G.stash.indexOf(it); if (i < 0) return false; G.stash.splice(i, 1); } if (old) { old.tab = 'gems'; G.stash.push(old); } h.links[gi][0] = it || null; refresh(h); return true; }
+function setGem(h, it, gi = it && isAid(it.gem) ? AIDSLOT : 0) { if (!slotOpen(gi) || it && (isAid(it.gem) && gi === 0 || !isAid(it.gem) && [0, AIDSLOT].some(q => q !== gi && h.links && h.links[q] && h.links[q][0] && h.links[q][0].gem === it.gem))) return false; const old = h.links && h.links[gi] && h.links[gi][0] || null; h.links = LINKS.map((n, i) => h.links && h.links[i] || Array(n).fill(null)); if (it) { const i = G.stash.indexOf(it); if (i < 0) return false; G.stash.splice(i, 1); } if (old) { old.tab = 'gems'; G.stash.push(old); } h.links[gi][0] = it || null; refresh(h); return true; }
 const FIST = { ai: 'melee', at: '', range: 2, sec: .9, crit: 5, dps: 1, sp: .2, el: 'phys', threat: 1 };
 const kitOf = h => h.gear.weapon ? KITS[h.gear.weapon.wt] : FIST;
 const SLOTS = ['weapon', 'offhand', 'helm', 'chest', 'gloves', 'boots', 'ring', 'ring2', 'amulet'], SLOTN = { weapon: 'Weapon', offhand: 'Off hand', helm: 'Helmet', chest: 'Body armour', gloves: 'Gloves', boots: 'Boots', ring: 'Ring', ring2: 'Second ring', amulet: 'Amulet' };
@@ -345,7 +348,7 @@ const RES_CAP = 75, BLOCK_CAP = 50, RES_TIER = .5, resIn = (v, e, tier, mod) => 
 const DODGE = { cap: 75, top: 88, k: .46, glance: .35 }, WARD = { phys: .4, wait: 1.2, back: .5 }, dodgeOf = (ev, lvl) => { const k = (70 + lvl * 11) * DODGE.k; return DODGE.top * ev * ev / (ev * ev + k * k); };
 function calc(h) { // with two weapons, a hero has two sets of numbers and switches between them with every attack
   const o = calcHand(h, h.gear.weapon), w2 = h.gear.offhand; if (!w2 || w2.slot !== 'weapon' || o.off.includes('offhand')) return o;
-  const b = calcHand(h, w2); for (const q of [o, b]) { q.aps *= PAIR; if (q.sk && q.sk.g.kind !== 'spell') { q.sk.aps *= PAIR; q.sk.mp = +(q.sk.mp / PAIR).toFixed(1); } } o.alt = b; finish(b, h, b.sum); finish(o, h, o.sum); return o; }
+  const b = calcHand(h, w2); for (const q of [o, b]) { q.aps *= PAIR; for (const k of q.sks) if (k.g.kind !== 'spell') { k.aps *= PAIR; k.mp = +(k.mp / PAIR).toFixed(1); } } o.alt = b; finish(b, h, b.sum); finish(o, h, o.sum); return o; }
 function calcHand(h, hand) {
   const c = HERO, K = hand ? KITS[hand.wt] : FIST, s = {}; for (const k in AFFIX) s[k] = 0; for (const k in STATX) s[k] = 0; const off = [];
   for (const sl of SLOTS) { const it = h.gear[sl]; if (!it) continue; if (!h.scaled && !meets(attrs(h, it), it) || sl === 'offhand' && !offFits(h.gear.weapon, it)) { off.push(sl); continue; } // unmet requirements switch an item off
@@ -371,21 +374,23 @@ function calcHand(h, hand) {
     ign: s.ign, bleed: s.bleed, poison: s.poison, shock: s.shock, freeze: s.freeze + (s.chill ? 100 : 0), ail: 1 + s.ail / 100, lone: s.lone,
     threat: K.threat * (1 + s.threat / 100) * (1 + s.mThreat / 100), heal: 1 + s.heal / 100, aDmg: s.aDmg * au, aReg: s.aReg * au, aLess: s.aLess * au, aLife: s.aLife * au, aDef: s.aDef * au, aRes: s.aRes * au, aSpd: s.aSpd * au, aCrit: s.aCrit * au, aMana: s.aMana * au, buffs: au, proj: s.proj, evade: Math.min(DODGE.cap, dodgeOf(ev, h.lvl) + s.evade), rollq: 1 + s.rollq / 100,
   };
-  const gem = mainGem(h), gd = gem && GEMS[gem.gem]; o.gem = gem ? gem.gem : ''; o.sk = null;
-  if (gd && gemWorks(gd, K, h)) {
+  o.gem = mainGem(h) ? mainGem(h).gem : ''; o.sks = [];
+  for (const gem of [mainGem(h), h.guest || slotOpen(AIDSLOT) ? secondGem(h) : null]) { const gd = gem && GEMS[gem.gem]; if (!gd || gd.kind === 'aid' || !gemWorks(gd, K, h)) continue;
     const more = Math.max(.2, 1 + s.mDmg / 100); let p;
     if (gd.kind === 'spell') p = { phys: 0, fire: 0, cold: 0, lightning: 0, chaos: 0, [gd.el]: (7 + h.lvl * 1.25) * (1 + h.lvl * .038) * gd.base * (1 + (s.ispell + I10 + inc[gd.el] + s.iall) / 100) * more };
     else { const lvl = h.lvl * .02, mv = raw.phys * gd.conv; p = Object.assign({}, parts); p.phys = parts.phys * (1 - gd.conv); p[gd.el] += mv * (1 + (inc.phys + inc[gd.el] + all) / 100 + lvl) * more; } // converted damage is helped by increases to both what it was and what it became
     { const gp = gemPower(gem); for (const e in p) p[e] *= gp; }
     let sum = 0; for (const e in p) sum += p[e]; const sp = gd.kind === 'spell';
     const ss = Object.assign({}, sps); if (sp) ss[gd.el] = SPREAD[gd.el] * .8; else { const own = parts[gd.el], got = p[gd.el] - own; if (p[gd.el] > 0) ss[gd.el] = (own * sps[gd.el] + got * sps.phys) / p[gd.el]; }
-    o.sk = { id: gem.gem, g: gd, parts: p, sps: ss, hit: sum, ele: sum ? 1 - p.phys / sum : 0, el: gd.el, mp: +(gemCost(h) * (sp ? 1 : K.sec / .8)).toFixed(1), range: gd.range || K.range, aps: sp ? gd.aps * Math.max(.4, 1 + s.cspd / 100) : o.aps, crit: sp ? clamp((5 + (gd.crit || 0)) * (1 + (s.crit + D10) / 100), 0, 80) : o.crit, cmul: o.cmul + (gd.cmul || 0) }; }
+    o.sks.push({ i: o.sks.length, id: gem.gem, g: gd, parts: p, sps: ss, hit: sum, ele: sum ? 1 - p.phys / sum : 0, el: gd.el, mp: +(gemCost(h) * (sp ? 1 : K.sec / .8)).toFixed(1), range: gd.range || K.range, aps: sp ? gd.aps * Math.max(.4, 1 + s.cspd / 100) : o.aps, crit: sp ? clamp((5 + (gd.crit || 0)) * (1 + (s.crit + D10) / 100), 0, 80) : o.crit, cmul: o.cmul + (gd.cmul || 0) }); }
+  o.sk = o.sks[0] || null;
   o.regen = (1 + o.life * (.012 + s.rgp / 100) + s.regen) * o.heal; o.leech *= o.heal; o.lok *= o.heal; o.loh *= o.heal; o.aReg *= o.heal; finish(o, h, s); return o;
 }
 function finish(o, h, s) { // the three summary numbers shown on the hero sheet
   // burning is fire damage and poison is chaos damage whatever caused them, so the part of a hit that those increases have not touched yet gets them here
-  for (const q of [o, o.sk]) if (q) { const sum = Object.values(q.parts).reduce((a, b) => a + b, 0) || 1, part = e => { const f = q.parts[e] / sum; return f + (1 - f) * (1 + o.inc[e] / 100); }; q.burnK = part('fire'); q.toxK = part('chaos'); }
-  const A = o.sk || o; o.dps = (o.sk ? o.sk.hit * o.sk.g.eff : o.hit) * A.aps * (1 + A.crit / 100 * (A.cmul / 100 - 1)) * (1 + o.dbl / 100) * (1 + ((o.ign + (o.sk && o.sk.g.ign || 0) + o.bleed + o.poison) * .009 * o.ail + o.shock * .0015));
+  for (const q of [o, ...o.sks]) { const sum = Object.values(q.parts).reduce((a, b) => a + b, 0) || 1, part = e => { const f = q.parts[e] / sum; return f + (1 - f) * (1 + o.inc[e] / 100); }; q.burnK = part('fire'); q.toxK = part('chaos'); }
+  const extra = ign => 1 + ((o.ign + ign + o.bleed + o.poison) * .009 * o.ail + o.shock * .0015), worthOf = (A, hit, ign) => hit * (1 + A.crit / 100 * (A.cmul / 100 - 1)) * (1 + o.dbl / 100) * extra(ign);
+  const A = o.sk || o; if (!o.sk) o.dps = worthOf(o, o.hit, 0) * o.aps; else { const busy = k => (k.g.kind === 'spell' && o.sks.length > 1 ? BUSY : 1) / k.aps, cycle = Math.max(o.sks.reduce((a, k) => a + busy(k), 0), ...o.sks.map(k => k.g.kind === 'spell' ? 1 / k.aps : 0)); o.dps = o.sks.reduce((a, k) => a + worthOf(k, k.hit * k.g.eff, k.g.ign || 0), 0) / cycle; } // two skills take turns
   if (o.alt) { const B = o.alt.sk || o.alt, t1 = 1 / A.aps, t2 = 1 / B.aps; o.dps = (o.dps * t1 + o.alt.dps * t2) / (t1 + t2); }
   o.tough = (o.life + o.ward * 1.7) * (1 + o.arm / (80 + h.lvl * 9)) / (1 - .55 * ((t => resIn(o.fire, 'fire', t) + resIn(o.cold, 'cold', t) + resIn(o.lightning, 'lightning', t) + resIn(o.chaos, 'chaos', t) * .8)(G ? G.best || 0 : 0)) / 380) / (1 - o.less / 100) / o.taken * (1 + clamp((o.regen + o.lok * .4 + o.loh * o.aps) / o.life * 6, -.5, 3)) * (1 + o.leech * .03) / (1 - o.evade / 125) / (1 - o.block / 120);
   if (s) o.power = Math.pow(o.dps, h.auto === 'tank' ? .3 : .5) * Math.pow(o.tough, h.auto === 'tank' ? .7 : .5) * (1 + s.move / 400 + s.area / 300 + s.cdr / 350 + (s.mana / 400 + s.mreg / 60) + (s.find + s.quant) / 900 + (s.goldf + s.xpg) / 2000 + (s.aDmg + s.aLess * 1.5 + s.aLife + s.aSpd + s.aCrit * .1 + s.aDef * .3 + s.aRes * .5 + s.buffx * .12) / 100);
@@ -393,8 +398,8 @@ function finish(o, h, s) { // the three summary numbers shown on the hero sheet
 function groupStats(heroes) { // everyone in a group shares the ally bonuses
   const all = heroes.map(h => calc(h)), sum = k => all.reduce((a, o) => a + o[k], 0), D = sum('aDmg'), Rg = sum('aReg'), L = Math.min(35, sum('aLess'));
   const Li = 1 + sum('aLife') / 100, De = 1 + sum('aDef') / 100, Re = sum('aRes'), Sp = 1 + Math.min(40, sum('aSpd')) / 100, Cr = sum('aCrit'), Mn = sum('aMana');
-  const one = (o, h) => { o.life = Math.round(o.life * Li); o.regen *= Li; o.arm = Math.round(o.arm * De); o.ev = Math.round(o.ev * De); o.ward = Math.round(o.ward * De); o.evade = Math.min(DODGE.cap, o.evade * (1 + (De - 1) * .5)); for (const e of ['fire', 'cold', 'lightning']) o[e] += Re; for (const q of [o, o.sk]) if (q) { q.aps *= Sp; q.crit = Math.min(80, q.crit * (1 + Cr / 100)); } o.mreg += Mn;
-    const up = (o.lone && all.length === 1 ? 1 + o.lone / 100 : 1) * (1 + D / 100); o.hit *= up; if (o.sk) o.sk.hit *= up; o.regen += o.life * Rg / 100; o.less = Math.min(55, o.less + L); finish(o, h); }; all.forEach((o, i) => { if (o.alt) one(o.alt, heroes[i]); one(o, heroes[i]); }); return all;
+  const one = (o, h) => { o.life = Math.round(o.life * Li); o.regen *= Li; o.arm = Math.round(o.arm * De); o.ev = Math.round(o.ev * De); o.ward = Math.round(o.ward * De); o.evade = Math.min(DODGE.cap, o.evade * (1 + (De - 1) * .5)); for (const e of ['fire', 'cold', 'lightning']) o[e] += Re; for (const q of [o, ...o.sks]) { q.aps *= Sp; q.crit = Math.min(80, q.crit * (1 + Cr / 100)); } o.mreg += Mn;
+    const up = (o.lone && all.length === 1 ? 1 + o.lone / 100 : 1) * (1 + D / 100); o.hit *= up; for (const k of o.sks) k.hit *= up; o.regen += o.life * Rg / 100; o.less = Math.min(55, o.less + L); finish(o, h); }; all.forEach((o, i) => { if (o.alt) one(o.alt, heroes[i]); one(o, heroes[i]); }); return all;
 }
 
 /* ---------- a map run ---------- */
@@ -413,9 +418,10 @@ const PORTALS = 3; // times each hero may come back into a map before they are o
 const TOUGH = 1.25, tough = tier => TOUGH * gemLvMul(gemLevelFor(tier + 3) + ((tier + 2) / 4.6) % 1);
 // What a hero does in a group. Roles do nothing for a hero who goes alone
 const ROLES = { tank: { n: 'Tank', d: 'Leads the way, and every few seconds taunts all nearby monsters into attacking them.' }, dps: { n: 'Damage', d: '15% faster attacks and casts, and 25% more damage over time. Ranged heroes keep their distance.' }, support: { n: 'Support', d: 'Every hit puts a small shield on the ally with the least life. It fades within seconds. Ranged heroes keep their distance.' } };
+const BLOCK_TOP = 75, haste = h => (h.buff > 0 ? 1.2 : 1) * (h.rage > 0 ? 1 + h.rageP : 1); // Bulwark may lift block above its usual cap, up to BLOCK_TOP
 const TAUNT = { every: 5, last: 3, r: 8 }, DPS = { speed: 1.15, dot: 1.25 }, SHIELD = { rate: .05, max: .15, fade: .35 }; // SHIELD: share of the ally's life for each second of attacking, the most it can hold, and how much of it is lost every second
 // How much tougher monsters get for a group. Tuned so that two or three heroes with the right roles and builds clear about as often as one alone, for more and better loot
-const groupScale = n => ({ life: [1, 2.3, 4.2][n - 1] || 2 ** (n - 1), dmg: [1, 1.8, 2.7][n - 1] || 1.6 ** (n - 1), loot: 1.6 ** (n - 1), find: 1.3 ** (n - 1) });
+const groupScale = n => ({ life: [1, 2.5, 4.8][n - 1] || 2 ** (n - 1), dmg: [1, 2.05, 3.45][n - 1] || 1.6 ** (n - 1), loot: 1.6 ** (n - 1), find: 1.3 ** (n - 1) });
 function rollHit(parts, sps) { let a = 0, b = 0; for (const e in parts) if (parts[e] > 0) { a += parts[e]; b += parts[e] * rnd(1 - sps[e], 1 + sps[e]); } return a ? b / a : 1; } // every kind of damage in a hit rolls its own range
 function hitRange(q, k = 1) { let lo = 0, hi = 0; for (const e in q.parts) { lo += q.parts[e] * (1 - q.sps[e]); hi += q.parts[e] * (1 + q.sps[e]); } return [Math.max(1, lo * k), Math.max(2, hi * k)]; }
 const HEROAIL = [['mign', 'burn', .2], ['mbld', 'cut', .2], ['mpois', 'tox', .07, .6]]; // map mods that leave damage over 4 seconds on a hero, as a share of the hit each second. Poison adds up
@@ -426,11 +432,11 @@ class World {
     Object.assign(this, { party, map, mod, bonus, size: n, tier, lvl: mlvl(tier), biome, t: 0, events: [], mons: [], props: [], projs: [], zones: [], bag: emptyBag(), done: false, dead: false, xp: 0, kills: 0, id: uid(), low: 1, quiet: 0, fields: new Map(), fT: 0 });
     const gs = groupScale(n); this.sLife = gs.life; this.sDmg = gs.dmg; this.sLoot = gs.loot; this.sFind = gs.find;
     this.layout(); this.populate(); const S = groupStats(heroes), r = this.rooms[0];
-    this.hs = heroes.map((h, i) => ({ id: h.id, hero: h, cls: h.cls, S: S[i], x: r.x + (n > 1 ? Math.cos(i * 6.28 / n) * 1.3 : 0), z: r.z + (n > 1 ? Math.sin(i * 6.28 / n) * 1.3 : 0), life: S[i].life, ward: S[i].ward, wardT: 0, mana: S[i].mana, face: 0, cd: [0, 1, 3], swing: 0, whirl: 0, whT: 0, slow: 0, roll: 0, rollCd: 0, leap: null, moving: false, anim: 0, castT: 0, buff: 0, guard: 0, down: false, up: 0, portals: PORTALS })); for (const h of this.hs) { h.role = n > 1 && ROLES[h.hero.role] ? h.hero.role : ''; h.shield = 0; h.shT = 0; h.tauntCd = 1; h.discT = 0; h.aidCd = 1.5; h.aid = h.hero.guest || slotOpen(AIDSLOT) ? aidGem(h.hero) : null; if (h.role === 'dps') for (const S of new Set([h.S, h.S.alt].filter(Boolean))) { S.aps *= DPS.speed; if (S.sk) S.sk.aps *= DPS.speed; S.ail *= DPS.dot; } this.curse(h); } this.tank = this.hs.find(h => h.role === 'tank') || null;
+    this.hs = heroes.map((h, i) => ({ id: h.id, hero: h, cls: h.cls, S: S[i], x: r.x + (n > 1 ? Math.cos(i * 6.28 / n) * 1.3 : 0), z: r.z + (n > 1 ? Math.sin(i * 6.28 / n) * 1.3 : 0), life: S[i].life, ward: S[i].ward, wardT: 0, mana: S[i].mana, face: 0, cd: [0, 1, 3], swing: 0, whirl: 0, whT: 0, slow: 0, roll: 0, rollCd: 0, leap: null, moving: false, anim: 0, castT: 0, buff: 0, guard: 0, down: false, up: 0, portals: PORTALS })); for (const h of this.hs) { h.role = n > 1 && ROLES[h.hero.role] ? h.hero.role : ''; h.shield = 0; h.shT = 0; h.tauntCd = 1; h.discT = 0; h.bul = 0; h.bulP = 0; h.rage = 0; h.rageP = 0; h.skCd = [0, 0]; h.lastSk = 1; h.aidCd = 1.5; h.aid = h.hero.guest || slotOpen(AIDSLOT) ? aidGem(h.hero) : null; if (h.role === 'dps') for (const S of new Set([h.S, h.S.alt].filter(Boolean))) { S.aps *= DPS.speed; for (const k of S.sks) k.aps *= DPS.speed; S.ail *= DPS.dot; } this.curse(h); } this.tank = this.hs.find(h => h.role === 'tank') || null;
   }
   curse(h) { if (h.S.alt && !h.S.alt.alt) { h.S.alt.alt = h.S; } for (const S of h.S.alt ? [h.S, h.S.alt] : [h.S]) this.curse1(S); }
   curse1(S) { const M = this.mod, c = k => 1 - M[k] / 100; S.regen *= c('hreg'); S.mreg *= c('hmana'); for (const e of ['fire', 'cold', 'lightning', 'chaos']) S[e] = resIn(S[e], e, this.tier, M);
-    S.arm *= c('hdef'); S.evade *= c('hdef'); S.block *= c('hdef'); S.leech *= c('hsteal'); S.lok *= c('hsteal'); S.loh *= c('hsteal'); S.area *= c('harea'); S.aps *= c('hslow'); S.cdr *= c('hslow'); if (S.sk) S.sk.aps *= c('hslow'); }
+    S.arm *= c('hdef'); S.evade *= c('hdef'); S.block *= c('hdef'); S.leech *= c('hsteal'); S.lok *= c('hsteal'); S.loh *= c('hsteal'); S.area *= c('harea'); S.aps *= c('hslow'); S.cdr *= c('hslow'); for (const k of S.sks) k.aps *= c('hslow'); }
   alive() { return this.hs.filter(h => !h.down); }
   layout() {
     const w = this.walk = new Uint8Array(N * N), count = Math.min(8, 5 + Math.floor(this.tier / 4));
@@ -498,7 +504,7 @@ class World {
     for (const h of this.hs) {
       const S = h.S; h.moving = false;
       if (h.down) { if (h.portals > 0 && (h.up += dt) > 3) { const r = this.rooms[0]; h.portals--; h.down = false; h.ails = null; h.stunT = 0; h.life = S.life; h.ward = S.ward; h.mana = S.mana; h.x = r.x; h.z = r.z; this.quiet = 0; this.ev('revive', { x: h.x, z: h.z }); } continue; } // back in through a portal at the entrance
-      h.life = Math.min(S.life, h.life + S.regen * dt); if ((h.wardT -= dt) <= 0) h.ward = Math.min(S.ward, h.ward + S.ward * WARD.back * dt); h.mana = Math.min(S.mana, h.mana + S.mreg * dt); h.swing -= dt; h.slow -= dt; h.rollCd -= dt * S.rollq; h.castT -= dt; h.buff -= dt; h.guard -= dt; h.stunCd -= dt; h.shT += dt; h.discT -= dt; h.aidCd -= dt * S.cdr; if (h.shield > 0) h.shield = Math.max(0, h.shield - (h.shield * (h.discT > 0 ? .15 : SHIELD.fade) + S.life * .004) * dt); if (h.role === 'tank') this.taunt(h, dt); if (h.ails) for (const k in h.ails) { const o = h.ails[k]; if (o.t > 0) { o.t -= dt; h.life -= o.d * dt; } }
+      h.life = Math.min(S.life, h.life + S.regen * dt); if ((h.wardT -= dt) <= 0) h.ward = Math.min(S.ward, h.ward + S.ward * WARD.back * dt); h.mana = Math.min(S.mana, h.mana + S.mreg * dt); h.swing -= dt; h.slow -= dt; h.rollCd -= dt * S.rollq; h.castT -= dt; h.buff -= dt; h.guard -= dt; h.stunCd -= dt; h.shT += dt; h.discT -= dt; h.bul -= dt; h.rage -= dt; h.skCd[0] -= dt; h.skCd[1] -= dt; h.aidCd -= dt * S.cdr; if (h.shield > 0) h.shield = Math.max(0, h.shield - (h.shield * (h.discT > 0 ? .15 : SHIELD.fade) + S.life * .004) * dt); if (h.role === 'tank') this.taunt(h, dt); if (h.ails) for (const k in h.ails) { const o = h.ails[k]; if (o.t > 0) { o.t -= dt; h.life -= o.d * dt; } }
       for (let i = 1; i < 3; i++) h.cd[i] -= dt * S.cdr;
       if (h.leap) { const l = h.leap; l.t += dt / .45; h.x = l.x0 + (l.x1 - l.x0) * Math.min(1, l.t); h.z = l.z0 + (l.z1 - l.z0) * Math.min(1, l.t); if (l.t >= 1) { h.leap = null; this.blast(h, h.x, h.z, 3.4 * S.area, 2.4, 'phys', 1); } }
       else if (h.roll > 0) { h.roll -= dt; this.step1(h, h.rx, h.rz, S.move * 2.4 * dt); }
@@ -512,7 +518,9 @@ class World {
     if (!this.done && this.hs.every(h => h.down && h.portals <= 0)) this.dead = true;
   }
   // Discipline: cast when a fight is on and the group needs it. Half strength on the caster, and a second one does nothing to a hero who was shielded moments ago
-  aidNow(h) { const mp = 2 * gemCost(h.hero); if (!h.aid || h.aidCd > 0 || h.swing > 0 || h.mana < mp) return false; const g = GEMS[h.aid.gem], on = this.mons.filter(m => m.aggro && dist(m, h) < 12), all = this.alive().filter(o => dist(o, h) < g.r);
+  aidNow(h) { const mp = 2 * gemCost(h.hero); if (!h.aid || h.aidCd > 0 || h.swing > 0 || h.mana < mp) return false; const g = GEMS[h.aid.gem], on = this.mons.filter(m => m.aggro && dist(m, h) < 12);
+    if (h.aid.gem === 'bulwark' || h.aid.gem === 'enrage') { const near = h.aid.gem === 'bulwark' ? on.filter(m => dist(m, h) < 5 + m.r) : on; if (near.length < 3 && !near.some(m => m.kind === 'boss' || m.rar === 2)) return false; const p = aidPct(h.aid, h.S.buffs); h.aidCd = g.cd; h.mana -= mp; h.castT = .3; h.anim = 0; if (h.aid.gem === 'bulwark') { h.bul = g.last; h.bulP = p; } else { h.rage = g.last; h.rageP = p; } this.ev('cast', { id: h.id, cls: 'aid', el: g.el }); this.ev(h.aid.gem, { x: h.x, z: h.z, id: h.id, t: g.last }); return true; }
+    const all = this.alive().filter(o => dist(o, h) < g.r);
     if (!on.length || !(on.length > 2 || on.some(m => m.kind === 'boss' || m.rar === 2) || all.some(o => o.life < o.S.life * .8)) || !all.some(o => o.discT <= 0)) return false;
     const pct = aidPct(h.aid, h.S.buffs), ids = []; h.aidCd = g.cd; h.mana -= mp; h.swing = .5; h.castT = .3; h.anim = 0; for (const o of all) if (o.discT <= 0) { o.discT = 6; o.shield = Math.max(o.shield, o.S.life * pct * (o === h ? .5 : 1)); ids.push({ x: o.x, z: o.z }); }
     this.ev('cast', { id: h.id, cls: 'aid', el: g.el }); this.ev('disc', { x: h.x, z: h.z, r: g.r, on: ids }); return true; }
@@ -529,14 +537,14 @@ class World {
     let prop = false;
     if (!tg && !rush && !this.mons.some(m => m.aggro && dist(m, h) < 16)) { bd = 8; for (const p of this.props) { const d = dist(h, p) + (this.hs.some(o => o !== h && o.pt === p) ? 3 : 0); if (d < bd && p.kind !== 'volatile' && this.los(h, p)) { bd = d; tg = p; prop = true; } } }
     h.pt = prop ? tg : null;
-    if (tg && !prop && h.role) { const T = this.tank, far = c.ai !== 'melee' || S.sk && S.sk.range > 5;
+    if (tg && !prop && h.role) { const T = this.tank, far = c.ai !== 'melee' || S.sks.some(k => k.range > 5);
       if (T && T !== h && !T.down && !tg.aggro && dist(h, T) < 16 && (h.hold = (h.hold || 0) + dt) < 3) { if (dist(h, T) > 4) this.heroTo(h, T, sp); return; } h.hold = 0; // the tank goes in first
       if (far && h.role !== 'tank' && h.swing > .12 && bd < 3.4) { const l = dist(h, tg) || 1, x = (h.x - tg.x) / l, z = (h.z - tg.z) / l; if (this.open(h.x + x * 1.2, h.z + z * 1.2)) { this.step1(h, x, z, sp * .8); return; } } }
-    if (tg && !prop && S.sk && S.sk.range > 5 && c.ai === 'melee' && h.mana < S.sk.mp && (S.sk.mp - h.mana) / S.mreg < 2.5 && dist(h, tg) > 3.5) { h.face = Math.atan2(tg.x - h.x, tg.z - h.z); return; } // a caster with a staff or sceptre waits for mana rather than running in
+    if (tg && !prop && S.sk && S.sk.range > 5 && c.ai === 'melee' && !S.sks.some(k => h.mana >= k.mp) && (S.sk.mp - h.mana) / S.mreg < 2.5 && dist(h, tg) > 3.5) { h.face = Math.atan2(tg.x - h.x, tg.z - h.z); return; } // a caster with a staff or sceptre waits for mana rather than running in
     if (tg) {
-      const reach = (S.sk && !prop && h.mana >= S.sk.mp ? S.sk.range : c.range) + tg.r;
+      const nx = prop ? null : this.pickSk(h, S), reach = (nx ? nx.range : nx === 0 ? Math.max(...S.sks.filter(k => h.mana >= k.mp).map(k => k.range)) : c.range) + tg.r;
       if (dist(h, tg) > reach) this.heroTo(h, tg, sp);
-      if (dist(h, tg) <= reach + .2) { if (h.whirl > 0) { this.heroTo(h, tg, sp * .7); return; } if (h.swing <= 0) this.attack(h, tg, prop); else if (!h.moving) h.face = Math.atan2(tg.x - h.x, tg.z - h.z); }
+      if (dist(h, tg) <= reach + .2) { if (h.whirl > 0) { this.heroTo(h, tg, sp * .7); return; } if (h.swing <= 0 && nx !== 0) this.attack(h, tg, prop); else if (!h.moving) h.face = Math.atan2(tg.x - h.x, tg.z - h.z); }
       return;
     }
     const pace = Math.min(sp, this.pace * dt * 1.08), help = this.hs.find(o => o !== h && !o.down && this.mons.some(m => m.aggro && dist(m, o) < 9));
@@ -551,10 +559,12 @@ class World {
     if (dist(h, end) > 1.1) this.heroTo(h, end, sp); else if (this.portal.t > 2 && !this.done) { this.done = true; this.times(.5 * GEARQ, () => this.dropItem(h, .8)); if (R() < .4) this.dropOrb(h); }
   }
   near(p, r) { let n = 0; for (const m of this.mons) if (dist(p, m) < r + m.r) n++; return n; }
+  // The next skill to use: whichever is ready and was not used last, so two skills take turns. 0 means wait for a cooldown, null means no mana or no skill, so a basic attack
+  pickSk(h, S) { const L = S.sks.filter(k => h.mana >= k.mp); if (!L.length) return null; const ok = L.filter(k => h.skCd[k.i] <= 0); return ok.length ? ok.find(k => k.i !== h.lastSk) || ok[0] : 0; }
   attack(h, t, prop) {
     if (h.S.alt) { h.S = h.S.alt; h.hand = h.hand ? 0 : 1; } const S = h.S, a = S.area, cls = S.K.ai; h.face = Math.atan2(t.x - h.x, t.z - h.z);
-    if (S.sk && !prop && h.mana >= S.sk.mp) return this[S.sk.g.kind](h, t, S.sk);
-    h.anim = 0; h.castT = .3; h.swing = 1 / (S.aps * (h.buff > 0 ? 1.2 : 1)); this.ev('cast', { id: h.id, cls });
+    const nx = prop ? null : this.pickSk(h, S); if (nx) { h.lastSk = nx.i; return this[nx.g.kind](h, t, nx); }
+    h.anim = 0; h.castT = .3; h.swing = 1 / (S.aps * haste(h)); this.ev('cast', { id: h.id, cls });
     if (cls === 'melee') return this.swing(h, prop);
     const n = 1 + S.proj; // one shot that stops at the first thing it hits, plus any extra projectiles from gear or the tree
     for (let i = 0; i < n; i++) { const b = h.face + (i - (n - 1) / 2) * .12; this.projs.push({ id: uid(), by: h, x: h.x, z: h.z, vx: Math.sin(b) * 20, vz: Math.cos(b) * 20, t: .8, mult: 1, el: S.K.cast ? S.show : 'phys', look: S.K.cast ? 'bolt' : 'arrow', r: .35, pierce: 0, hit: [], free: dist(h, t) }); }
@@ -567,7 +577,7 @@ class World {
     for (const m of [...this.mons]) if (inArc(m)) this.hit(h, m, 1, 'phys'); for (const p of [...this.props]) if (inArc(p)) this.crack(p, h);
   }
   strike(h, t, sk) { // a melee skill: hits everything the swing passes through, then its effect bursts from the main target
-    const S = h.S, a = S.area, g = sk.g, r = S.K.range + .35, heavy = S.K.th; h.mana -= sk.mp; h.anim = 0; h.castT = .3; h.swing = 1 / (S.aps * (h.buff > 0 ? 1.2 : 1));
+    const S = h.S, a = S.area, g = sk.g, r = S.K.range + .35, heavy = S.K.th; h.mana -= sk.mp; h.anim = 0; h.castT = .3; h.swing = 1 / (S.aps * haste(h));
     this.ev('cast', { id: h.id, sk: 0, cls: S.K.ai }); this.ev('arc', { x: h.x, z: h.z, face: h.face, r: (r + .2) * a, el: sk.el }); this.ev('strikehit', { x: t.x, z: t.z, el: sk.el, id: sk.id });
     if (heavy || R() < .3) this.chip(h.x + Math.sin(h.face) * 1.6, h.z + Math.cos(h.face) * 1.6, S.K.th ? 2 : 1.4);
     const inArc = o => { const d = dist(h, o); if (d > r * a + o.r) return false; let q = Math.abs(Math.atan2(o.x - h.x, o.z - h.z) - h.face); if (q > Math.PI) q = 2 * Math.PI - q; return q < 1.25 || d < .9; }, tx = t.x, tz = t.z;
@@ -576,7 +586,7 @@ class World {
     if (sk.id === 'molten') for (let i = 0; i < n; i++) { const b = i / n * 6.283 + rnd(-.6, .6), d = rnd(1.1, 3) * Math.sqrt(a); this.zones.push({ id: uid(), by: h, sk, x0: tx, z0: tz, x: tx + Math.sin(b) * d, z: tz + Math.cos(b) * d, r: 1.5 * a, t: .42 + i * .05, T: .42 + i * .05, mult: g.extra, el: 'fire', look: 'ball' }); }
     if (sk.id === 'lightning') for (let i = 0; i < n; i++) { const b = h.face + (i - (n - 1) / 2) * .42; this.projs.push({ id: uid(), by: h, sk, x: tx, z: tz, vx: Math.sin(b) * 17, vz: Math.cos(b) * 17, t: .55, mult: g.extra, el: 'lightning', look: 'spark', r: .4, pierce: 4, hit: [t.id] }); }
   }
-  use(h, sk) { h.mana -= sk.mp; h.anim = 0; h.castT = .3; h.swing = 1 / (sk.aps * (h.buff > 0 ? 1.2 : 1)); this.ev('cast', { id: h.id, cls: 'shot', el: sk.el, sk: sk.id }); }
+  use(h, sk) { h.mana -= sk.mp; h.anim = 0; h.castT = .3; h.swing = 1 / (sk.aps * haste(h)); if (sk.g.kind === 'spell') { h.skCd[sk.i] = h.swing; h.swing *= BUSY; } this.ev('cast', { id: h.id, cls: 'shot', el: sk.el, sk: sk.id }); }
   shoot(h, t, sk, n, gap, v, o) { for (let i = 0; i < n; i++) { const b = h.face + (i - (n - 1) / 2) * gap; this.projs.push(Object.assign({ id: uid(), by: h, sk, x: h.x, z: h.z, vx: Math.sin(b) * v, vz: Math.cos(b) * v, t: 16 / v, mult: 1, el: sk.el, r: .35, pierce: 0, hit: [], free: dist(h, t) }, o)); } }
   spell(h, t, sk) {
     const S = h.S, a = S.area, g = sk.g, n = 1 + S.proj; this.use(h, sk);
@@ -654,8 +664,8 @@ class World {
   dropMat(o, k) { const n = Math.floor(MATQ[k] * this.sLoot + R()); if (!n) return; addTo(this.bag.mats, { [k]: n }); addTo(G.mats, { [k]: n }); this.ev('drop', { x: o.x, z: o.z, n: n + ' ' + MATS[k].toLowerCase(), r: 'mat' }); HOOK.loot(this, null); }
   dropGold(o, q) { const n = Math.floor(rnd(1, 3) * q * GOLDQ * this.sLoot * (1 + this.lvl * .02) * (1 + this.best('goldf') / 100) + R()); if (!n) return; this.bag.gold += n; G.gold += n; this.ev('drop', { x: o.x, z: o.z, n: n + ' gold', r: 'gold' }); HOOK.loot(this, null); }
   hurt(h, d, el, from) {
-    const S = h.S; if (h.down || h.roll > 0 || h.leap) return; if (from && S.thorns) { const t = S.thorns * rnd(1 - SPREAD.chaos, 1 + SPREAD.chaos); from.life -= t; if (from.life <= 0) this.kill(from, h); } if (R() * 100 < S.evade) return this.ev('miss', { x: h.x, z: h.z, n: 'dodged' }); if (R() * 100 < S.block) return this.ev('miss', { x: h.x, z: h.z, n: 'blocked' });
-    d *= rnd(.85, 1.15) * (1 - S.less / 100) * S.taken * (h.guard > 0 ? .6 : 1) * (R() * 100 < this.mod.mcrit ? 2 : 1); const M = this.mod, cut = (v, e) => v * (e === 'phys' ? (1 - S.arm / (S.arm + 60 + this.lvl * 9)) * (1 - S.evade / 100 * DODGE.glance) : 1 - (S[e] - (e === 'chaos' ? 0 : M.mpen)) / 100); h.wardT = WARD.wait; let ch = cut(d * M.mchaos / 100, 'chaos'); // chaos goes straight through ward
+    const S = h.S; if (h.down || h.roll > 0 || h.leap) return; if (from && S.thorns) { const t = S.thorns * rnd(1 - SPREAD.chaos, 1 + SPREAD.chaos); from.life -= t; if (from.life <= 0) this.kill(from, h); } if (R() * 100 < S.evade) return this.ev('miss', { x: h.x, z: h.z, n: 'dodged' }); if (R() * 100 < (h.bul > 0 ? Math.min(Math.max(BLOCK_TOP, S.block), S.block + h.bulP * 100) : S.block)) return this.ev('miss', { x: h.x, z: h.z, n: 'blocked' });
+    const arm = S.arm * (h.bul > 0 ? 1 + h.bulP * GEMS.bulwark.arm : 1); d *= rnd(.85, 1.15) * (1 - S.less / 100) * S.taken * (h.guard > 0 ? .6 : 1) * (R() * 100 < this.mod.mcrit ? 2 : 1); const M = this.mod, cut = (v, e) => v * (e === 'phys' ? (1 - arm / (arm + 60 + this.lvl * 9)) * (1 - S.evade / 100 * DODGE.glance) : 1 - (S[e] - (e === 'chaos' ? 0 : M.mpen)) / 100); h.wardT = WARD.wait; let ch = cut(d * M.mchaos / 100, 'chaos'); // chaos goes straight through ward
     const ph = el === 'phys' ? cut(d, 'phys') : 0; d = cut(d, el) + cut(d * M.mfire / 100, 'fire') + cut(d * M.mcold / 100, 'cold') + cut(d * M.mlight / 100, 'lightning'); if (el === 'chaos') { ch += d; d = 0; }
     if (S.mom) { const m = Math.min(h.mana, d * S.mom / 100); h.mana -= m; d -= m; } const c = d > 0 ? 1 - Math.min(1, ph / d) * (1 - WARD.phys) : 1, w = Math.min(h.ward, d * c); h.ward -= w; { let x = d - w / c + ch; const s = Math.min(h.shield, x); h.shield -= s; x -= s; h.life -= x; } // ward pays 40% for physical hits
     d += ch;

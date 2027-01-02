@@ -73,7 +73,7 @@ declare ty text; sl text := i ->> 'slot'; r int; lv int; o jsonb; a jsonb; f jso
 begin
   if jsonb_typeof(i) is distinct from 'object' or sl is null then return null; end if;
   if sl = 'gem' then
-    if not coalesce((ru -> 'gems') ? (i ->> 'gem'), false) then return null; end if;
+    if coalesce(i ->> 'gem', '') !~ '^[a-z]{3,16}$' then return null; end if; -- any gem the game may add later; the game leaves out names it does not know
     return jsonb_build_object('id', -nextval('atlas.ids'), 'slot', 'gem', 'gem', i ->> 'gem', 'tab', 'gems', 'lvl', round(atlas.num(i -> 'lvl', 1, 20, 1)), 'xp', round(atlas.num(i -> 'xp', 0, 1000000000, 0)), 'r', round(atlas.num(i -> 'r', 0, 3, 0)), 'aff', '[]'::jsonb, 'q', 0, 'roll', 1, 'ic', 0);
   end if;
   ty := case sl when 'weapon' then i ->> 'wt' when 'offhand' then i ->> 'ot' else sl end;

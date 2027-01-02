@@ -1,4 +1,4 @@
--- Hollow Atlas, step 7: lets support gems such as Discipline be traded and shared. Also holds everything from steps 3 to 6, so this one file is enough if any of those were never run.
+-- Hollow Atlas, step 8: the market and shared heroes accept every skill gem, including ones added later. Also holds everything from steps 3 to 7, so this one file is enough if any of those were never run.
 -- Paste all of this into Supabase > SQL Editor and press Run. Steps 1 and 2 must be in place. Running it again is harmless. No saves are touched.
 
 -- Rebuilds an item from the fields the game knows. Gives null for anything the game could not have made.
@@ -8,7 +8,7 @@ declare ty text; sl text := i ->> 'slot'; r int; lv int; o jsonb; a jsonb; f jso
 begin
   if jsonb_typeof(i) is distinct from 'object' or sl is null then return null; end if;
   if sl = 'gem' then
-    if not coalesce((ru -> 'gems') ? (i ->> 'gem'), false) then return null; end if;
+    if coalesce(i ->> 'gem', '') !~ '^[a-z]{3,16}$' then return null; end if; -- any gem the game may add later; the game leaves out names it does not know
     return jsonb_build_object('id', -nextval('atlas.ids'), 'slot', 'gem', 'gem', i ->> 'gem', 'tab', 'gems', 'lvl', round(atlas.num(i -> 'lvl', 1, 20, 1)), 'xp', round(atlas.num(i -> 'xp', 0, 1000000000, 0)), 'r', round(atlas.num(i -> 'r', 0, 3, 0)), 'aff', '[]'::jsonb, 'q', 0, 'roll', 1, 'ic', 0);
   end if;
   ty := case sl when 'weapon' then i ->> 'wt' when 'offhand' then i ->> 'ot' else sl end;
@@ -119,6 +119,4 @@ create index if not exists saves_updated on public.saves (updated_at desc);
 revoke execute on function public.game_players(int) from public, anon;
 grant execute on function public.game_players(int) to authenticated;
 
-update atlas.rules set j = jsonb_set(j, '{gems}', '["molten","lightning","glacial","fireball","frostbolt","arc","lightarrow","burnarrow","iceshot","discipline"]'::jsonb);
-
-select 'Support gems are ready' as result;
+select 'All gems are ready' as result;
